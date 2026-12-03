@@ -1,19 +1,19 @@
 <div align="center">
 
 # ✦ Всеосвіта & На Урок Auto Assistant
-### 💎 v10.7.0 Pro Luxe Edition
+### 💎 v10.7.2 Pro Luxe Edition
 
 **Преміальний автономний AI-помічник нового покоління для проходження тестування на платформах «Всеосвіта» та «На Урок» на базі каскаду Google Gemini 3.x / 4**
 
-[![Версія](https://img.shields.io/badge/Release-v10.7.0_Pro_Luxe-7c3aed?style=for-the-badge&logo=sparkles)](https://github.com/Ayrannnnn/vseosvita-auto-assistant)
+[![Версія](https://img.shields.io/github/v/release/Ayrannnnn/vseosvita-auto-assistant?style=for-the-badge&logo=sparkles&color=7c3aed&label=Release)](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/latest)
 [![Скрипт-менеджер](https://img.shields.io/badge/Tampermonkey-Підтримується-16a34a?style=for-the-badge&logo=tampermonkey)](https://www.tampermonkey.net/)
 [![AI Двигун](https://img.shields.io/badge/Google_Gemini-3.x_|_4_Cascade-4f46e5?style=for-the-badge&logo=google)](https://aistudio.google.com)
-[![Стелс-захист](https://img.shields.io/badge/Stealth_Shield-Античит_Active-dc2626?style=for-the-badge&logo=shield)](https://github.com/Ayrannnnn/vseosvita-auto-assistant)
+[![Стелс-захист](https://img.shields.io/badge/Stealth_Shield_2.0-Античит_Active-dc2626?style=for-the-badge&logo=shield)](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/latest)
 [![Ліцензія](https://img.shields.io/badge/Ліцензія-MIT-f59e0b?style=for-the-badge)](LICENSE)
 
 <br/>
 
-[![Встановити скрипт](https://img.shields.io/badge/⚡_ВСТАНОВИТИ_В_1_КЛІК_(v10.7.0_Pro_Luxe)-0284c7?style=for-the-badge&logo=rocket&logoColor=white)](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js)
+[![Встановити скрипт](https://img.shields.io/badge/⚡_ВСТАНОВИТИ_ОСТАННЮ_ВЕРСІЮ_(v10.7.2)-0284c7?style=for-the-badge&logo=rocket&logoColor=white)](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js)
 
 <br/>
 
@@ -23,12 +23,12 @@
 
 </div>
 
-## 🌟 Ключові можливості v10.7.0 Pro Luxe
+## 🌟 Ключові можливості v10.7.2 Pro Luxe
 
 | Функція | Опис та технічні деталі |
 | :--- | :--- |
-| **🪟 Glassmorphism HUD 3.0 & Dynamic Island** | Стильний напівпрозорий інтерфейс із блюром (backdrop-filter), пульсуючим LED-індикатором стану ШІ, Toast-сповіщеннями, перетягуванням із постійним збереженням координат та миттєвим згортанням у компактну капсулу (Dynamic Island). |
-| **🛡️ Stealth Anti-Cheat Shield (Стелс-щит)** | Комплексна невидимість для античит-систем: підміна `document.hidden` та `document.visibilityState` (завжди `visible`), блокування подій втрати фокуса (`visibilitychange`, `blur`, `focusout`, `mouseleave`, `pagehide`), а також примусове розблокування контекстного меню, копіювання та виділення тексту на сторінці. |
+| **🪟 Glassmorphism HUD 3.0 & Closed Shadow DOM** | Стильний напівпрозорий інтерфейс із блюром, пульсуючим LED-індикатором, Toast-сповіщеннями та капсулою (Dynamic Island). Повністю ізольований у закритому Shadow DOM (`mode: 'closed'`) та верхньому шарі `popover`, тому **невидимий для сканерів оверлеїв** навіть у повноекранному режимі. |
+| **🛡️ Stealth Anti-Cheat Shield 2.0** | Безпечна невидимість для античит-систем «Всеосвіта» та «На Урок»: нативні дескриптори без детекту розширень, блокування реальних (`isTrusted`) подій втрати фокуса (`visibilitychange`, `blur`, `focusout`, `mouseleave`, `pagehide`) та розблокування виділення/копіювання. |
 | **🎛️ Luxe Studio (4 вкладки налаштувань)** | Повнофункціональний конфігуратор параметрів прямо в HUD: **Моделі & API** (зміна та автоперевірка ключа), **Стелс & Античит** (керування щитом і безпекою), **Логіка & CoT** (глибокі міркування та автопілот) і **Кеш & Бекап** (керування збереженими відповідями). |
 | **⚡ Ультрабюджетний каскад Gemini** | Інтелектуальний ступінчастий перехід: `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite` → `gemini-3.8-flash` → `gemini-4-hydrogen`. Миттєвий відмовостійкий Failover при перевантаженнях API (`503`, `429` / high demand) і швидка перевірка валідності ключа через `/v1beta/models`. |
 | **🎓 Підтримка двох провідних платформ** | Повноцінна підтримка сайтів **Всеосвіта** (`vseosvita.ua`) та **На Урок** (`naurok.ua`, `naurok.com.ua`) з автовизначенням активних контейнерів запитань і варіантів. |
@@ -50,7 +50,7 @@
 
 ### 2. Встановлення скрипта в 1 клік
 Натисніть на пряме посилання встановлення:
-👉 **[⚡ ВСТАНОВИТИ GEMINI QUIZ ASSISTANT v10.7.0](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js)**
+👉 **[⚡ ВСТАНОВИТИ ОСТАННЮ ВЕРСІЮ (v10.7.2)](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js)** (або завантажити з [Releases](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/latest))
 
 Tampermonkey відкриє вкладку перевірки — натисніть **«Встановити»** (або **«Оновити»**, якщо у вас стояла попередня версія).
 
@@ -86,7 +86,7 @@ Tampermonkey відкриє вкладку перевірки — натисні
 <details>
 <summary><b>1. Що робити при перевантаженні моделей (помилки 503 або high demand)?</b></summary>
 
-У версії **v10.7.0 Pro Luxe** впроваджено автоматичний каскад:
+У версії **v10.7.2 Pro Luxe** впроваджено автоматичний каскад:
 - При перевантаженні або лімітах скрипт самостійно без вашої участі виконує failover за ланцюжком: `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite` → `gemini-3.8-flash` → `gemini-4-hydrogen`.
 - Ви також можете будь-коли відкрити налаштування (`⚙`) → вкладка **«Моделі & API»** і вручну вибрати резервну модель.
 </details>
