@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Vseosvita + Naurok.ua AI Assistant Pro Luxe
 // @namespace    https://vseosvita.ua/
-// @version      10.7.1
-// @description  Премиальный AI-помощник v10.7.1 [Luxe Edition] для Всеосвіти та naurok.ua через актуальные ультрабюджетные модели Google Gemini (3.1/3.5 Flash-Lite, 3.8 Flash, 4 Hydrogen): Stealth Anti-Cheat Shield, Glassmorphism HUD 3.0 (Closed Shadow DOM), все типы вопросов и автопилот.
+// @version      10.7.2
+// @description  Премиальный AI-помощник v10.7.2 [Luxe Edition] для Всеосвіти та naurok.ua через актуальные ультрабюджетные модели Google Gemini (3.1/3.5 Flash-Lite, 3.8 Flash, 4 Hydrogen): Stealth Anti-Cheat Shield, Glassmorphism HUD 3.0 (Closed Shadow DOM), все типы вопросов и автопилот.
 // @author       Antigravity
 // @updateURL    https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js
 // @downloadURL  https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js
@@ -276,7 +276,7 @@
             card.innerHTML = `
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
                     <div style="font-weight:800; font-size:13px; background:linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip:text; -webkit-text-fill-color:transparent; display:flex; align-items:center; gap:6px;">
-                        <span>✦</span> ВСЕОСВІТА · НА УРОК <span style="font-size:9.5px; padding:2px 5px; border-radius:9999px; background:rgba(56, 189, 248, 0.15); border:1px solid rgba(56, 189, 248, 0.3); color:#38bdf8;">v10.7 LUXE</span>
+                        <span>✦</span> ВСЕОСВІТА · НА УРОК <span style="font-size:9.5px; padding:2px 5px; border-radius:9999px; background:rgba(56, 189, 248, 0.15); border:1px solid rgba(56, 189, 248, 0.3); color:#38bdf8;">v10.7.2 LUXE</span>
                     </div>
                     <button id="vse-studio-close" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:16px;">✕</button>
                 </div>
@@ -438,28 +438,30 @@
         if (!stealthShieldEnabled || antiCheatInitialized) return;
         antiCheatInitialized = true;
         try {
-            // 1. Спуфинг на уровне прототипа Document (не оставляет own-property дескрипторов на document)
-            const spoofProtoGetter = (proto, prop, val) => {
-                try {
-                    if (!proto) return;
-                    const desc = Object.getOwnPropertyDescriptor(proto, prop);
-                    if (desc && !desc.configurable) return;
-                    const getter = function () { return val; };
+            // 1. Спуфинг на уровне прототипа Document (на На Урок оставляем нативные дескрипторы, чтобы не триггерить проверку расширений)
+            if (!isNaurokHost()) {
+                const spoofProtoGetter = (proto, prop, val) => {
                     try {
-                        Object.defineProperty(getter, 'toString', {
-                            value: () => `function get ${prop}() { [native code] }`,
-                            configurable: true
-                        });
+                        if (!proto) return;
+                        const desc = Object.getOwnPropertyDescriptor(proto, prop);
+                        if (desc && !desc.configurable) return;
+                        const getter = function () { return val; };
+                        try {
+                            Object.defineProperty(getter, 'toString', {
+                                value: () => `function get ${prop}() { [native code] }`,
+                                configurable: true
+                            });
+                        } catch (e) {}
+                        Object.defineProperty(proto, prop, { get: getter, configurable: true });
                     } catch (e) {}
-                    Object.defineProperty(proto, prop, { get: getter, configurable: true });
-                } catch (e) {}
-            };
+                };
 
-            const docProto = typeof Document !== 'undefined' ? Document.prototype : Object.getPrototypeOf(document);
-            spoofProtoGetter(docProto, 'hidden', false);
-            spoofProtoGetter(docProto, 'visibilityState', 'visible');
-            spoofProtoGetter(docProto, 'webkitHidden', false);
-            spoofProtoGetter(docProto, 'webkitVisibilityState', 'visible');
+                const docProto = typeof Document !== 'undefined' ? Document.prototype : Object.getPrototypeOf(document);
+                spoofProtoGetter(docProto, 'hidden', false);
+                spoofProtoGetter(docProto, 'visibilityState', 'visible');
+                spoofProtoGetter(docProto, 'webkitHidden', false);
+                spoofProtoGetter(docProto, 'webkitVisibilityState', 'visible');
+            }
 
             // 2. Блокировка только реальных (isTrusted) событий потери фокуса; синтетические проверки сайта пропускаются
             const blockedEvents = ['visibilitychange', 'webkitvisibilitychange', 'blur', 'focusout', 'mouseleave', 'pagehide'];
@@ -876,7 +878,7 @@
                 <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
                     <span id="gemini-status-dot" class="gemini-status-led ready" style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block; flex-shrink: 0; box-shadow: 0 0 10px #22c55e;"></span>
                     <span style="font-weight: 800; font-size: 11.5px; background: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; white-space: nowrap;">✦ ВСЕОСВІТА · НА УРОК</span>
-                    <span style="font-size: 9px; padding: 2px 5px; border-radius: 9999px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-weight: 700; white-space: nowrap;">LUXE v10.7</span>
+                    <span style="font-size: 9px; padding: 2px 5px; border-radius: 9999px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-weight: 700; white-space: nowrap;">LUXE v10.7.2</span>
                     <span id="gemini-model-badge" style="font-size: 9.5px; color: #94a3b8; font-weight: normal; white-space: nowrap;"></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
@@ -1206,7 +1208,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;">
                 <div style="display:flex; align-items:center; gap:8px;">
                     <span style="font-size:16px;">⚙</span>
-                    <span style="font-weight:800; font-size:14px; background:linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">Настройки Assistant Luxe v10.7</span>
+                    <span style="font-weight:800; font-size:14px; background:linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">Настройки Assistant Luxe v10.7.2</span>
                 </div>
                 <button id="gemini-modal-close-btn" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:18px; line-height:1;">✕</button>
             </div>
