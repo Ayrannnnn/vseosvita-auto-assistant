@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Vseosvita + Naurok.ua AI Assistant Pro Luxe
 // @namespace    https://vseosvita.ua/
-// @version      10.7.0
-// @description  Премиальный AI-помощник v10.7.0 [Luxe Edition] для Всеосвіти та naurok.ua через актуальные ультрабюджетные модели Google Gemini (3.1/3.5 Flash-Lite, 3.8 Flash, 4 Hydrogen): Stealth Anti-Cheat Shield, Glassmorphism HUD 3.0, все типы вопросов и автопилот.
+// @version      10.7.1
+// @description  Премиальный AI-помощник v10.7.1 [Luxe Edition] для Всеосвіти та naurok.ua через актуальные ультрабюджетные модели Google Gemini (3.1/3.5 Flash-Lite, 3.8 Flash, 4 Hydrogen): Stealth Anti-Cheat Shield, Glassmorphism HUD 3.0 (Closed Shadow DOM), все типы вопросов и автопилот.
 // @author       Antigravity
 // @updateURL    https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js
 // @downloadURL  https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js
@@ -403,69 +403,119 @@
     let progressTimer = null;
     let watchdogTimer = null;
 
+    let antiCheatInitialized = false;
+    let uiHost = null;
+    let uiShadow = null;
+    let uiSelectionStyleInjected = false;
+
+    function uiById(id) {
+        return (uiShadow && uiShadow.getElementById(id)) || document.getElementById(id);
+    }
+
+    function isInsideUi(node) {
+        if (!node) return false;
+        const root = node.getRootNode ? node.getRootNode() : null;
+        if (uiShadow && root === uiShadow) return true;
+        if (uiHost && uiHost.contains(node)) return true;
+        return false;
+    }
+
+    function refreshPopoverTopLayer(forceReopen = false) {
+        if (!uiHost || typeof uiHost.showPopover !== 'function') return;
+        try {
+            const isOpen = typeof uiHost.matches === 'function' && uiHost.matches(':popover-open');
+            if (forceReopen && isOpen) {
+                uiHost.hidePopover();
+                uiHost.showPopover();
+            } else if (!isOpen) {
+                uiHost.showPopover();
+            }
+        } catch (e) {}
+    }
+
     // ==================== АНТИЧИТ СТЕЛС-ЩИТ (ACADEMIC INTEGRITY SHIELD) ====================
     function initAntiCheatShield() {
-        if (!stealthShieldEnabled) return;
+        if (!stealthShieldEnabled || antiCheatInitialized) return;
+        antiCheatInitialized = true;
         try {
-            // 1. Спуфинг document.hidden и document.visibilityState (сайт всегда считает вкладку активной)
-            try {
-                Object.defineProperty(document, 'hidden', {
-                    get: () => false,
-                    configurable: true
-                });
-                Object.defineProperty(document, 'visibilityState', {
-                    get: () => 'visible',
-                    configurable: true
-                });
-                Object.defineProperty(document, 'webkitHidden', {
-                    get: () => false,
-                    configurable: true
-                });
-                Object.defineProperty(document, 'webkitVisibilityState', {
-                    get: () => 'visible',
-                    configurable: true
-                });
-            } catch (e) {}
+            // 1. Спуфинг на уровне прототипа Document (не оставляет own-property дескрипторов на document)
+            const spoofProtoGetter = (proto, prop, val) => {
+                try {
+                    if (!proto) return;
+                    const desc = Object.getOwnPropertyDescriptor(proto, prop);
+                    if (desc && !desc.configurable) return;
+                    const getter = function () { return val; };
+                    try {
+                        Object.defineProperty(getter, 'toString', {
+                            value: () => `function get ${prop}() { [native code] }`,
+                            configurable: true
+                        });
+                    } catch (e) {}
+                    Object.defineProperty(proto, prop, { get: getter, configurable: true });
+                } catch (e) {}
+            };
 
-            // 2. Блокировка событий потери фокуса и переключения вкладок на фазе capture
+            const docProto = typeof Document !== 'undefined' ? Document.prototype : Object.getPrototypeOf(document);
+            spoofProtoGetter(docProto, 'hidden', false);
+            spoofProtoGetter(docProto, 'visibilityState', 'visible');
+            spoofProtoGetter(docProto, 'webkitHidden', false);
+            spoofProtoGetter(docProto, 'webkitVisibilityState', 'visible');
+
+            // 2. Блокировка только реальных (isTrusted) событий потери фокуса; синтетические проверки сайта пропускаются
             const blockedEvents = ['visibilitychange', 'webkitvisibilitychange', 'blur', 'focusout', 'mouseleave', 'pagehide'];
             blockedEvents.forEach(evtName => {
                 window.addEventListener(evtName, (e) => {
-                    if (!stealthShieldEnabled) return;
-                    const hudEl = document.getElementById('gemini-direct-hud');
-                    const modalEl = document.getElementById('gemini-key-modal');
-                    if (e.target && ((hudEl && hudEl.contains(e.target)) || (modalEl && modalEl.contains(e.target)))) {
-                        return;
-                    }
+                    if (!stealthShieldEnabled || !e.isTrusted) return;
+                    if (isInsideUi(e.target)) return;
                     e.stopImmediatePropagation();
                     e.stopPropagation();
                 }, true);
                 document.addEventListener(evtName, (e) => {
-                    if (!stealthShieldEnabled) return;
-                    const hudEl = document.getElementById('gemini-direct-hud');
-                    const modalEl = document.getElementById('gemini-key-modal');
-                    if (e.target && ((hudEl && hudEl.contains(e.target)) || (modalEl && modalEl.contains(e.target)))) {
-                        return;
-                    }
+                    if (!stealthShieldEnabled || !e.isTrusted) return;
+                    if (isInsideUi(e.target)) return;
                     e.stopImmediatePropagation();
                     e.stopPropagation();
                 }, true);
             });
-
-            // 3. Нейтрализация inline-обработчиков
-            try {
-                window.onblur = null;
-                document.onmouseleave = null;
-                window.onpagehide = null;
-            } catch (e) {}
         } catch (err) {
             console.warn('[Quiz Assistant] Stealth shield init warning:', err);
         }
     }
 
+    // Изолированный закрытый Shadow DOM слой (невидим для скриптов и сканеров оверлеев сайта)
+    function ensureUiLayer(forceTopLayer = false) {
+        const fs = document.fullscreenElement || document.mozFullScreenElement || document.webkitFullscreenElement;
+        const supportsPopover = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
+        const target = supportsPopover ? (document.documentElement || document.body) : (fs || document.body || document.documentElement);
+        if (!target) return null;
+
+        if (!uiHost || !uiShadow) {
+            uiHost = document.createElement('div');
+            uiHost.setAttribute('data-ui-layer', '1');
+            if (supportsPopover) {
+                try { uiHost.setAttribute('popover', 'manual'); } catch (e) {}
+            }
+            uiHost.style.cssText = 'position:fixed!important;inset:0!important;width:0!important;height:0!important;margin:0!important;padding:0!important;border:none!important;background:transparent!important;overflow:visible!important;pointer-events:none!important;z-index:999999!important;';
+            uiShadow = uiHost.attachShadow({ mode: 'closed' });
+            target.appendChild(uiHost);
+            refreshPopoverTopLayer(true);
+        } else {
+            if (uiHost.parentElement !== target) {
+                target.appendChild(uiHost);
+                refreshPopoverTopLayer(true);
+            } else if (forceTopLayer) {
+                refreshPopoverTopLayer(true);
+            } else {
+                refreshPopoverTopLayer(false);
+            }
+        }
+        return uiShadow;
+    }
+
     // Всплывающие уведомления (Toast)
     function showToast(msg, type = 'info') {
-        const existing = document.getElementById('gemini-luxe-toast');
+        const layer = ensureUiLayer();
+        const existing = uiById('gemini-luxe-toast');
         if (existing) existing.remove();
         const toast = document.createElement('div');
         toast.id = 'gemini-luxe-toast';
@@ -497,7 +547,7 @@
         `;
         const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️';
         toast.innerHTML = `<span>${icon}</span> <span>${msg}</span>`;
-        (document.body || document.documentElement).appendChild(toast);
+        (layer || document.body || document.documentElement).appendChild(toast);
         setTimeout(() => { if (toast.parentElement) toast.remove(); }, 2800);
     }
 
@@ -505,8 +555,7 @@
     function updateSelection() {
         const sel = window.getSelection();
         if (sel && sel.rangeCount > 0) {
-            const hudEl = document.getElementById('gemini-direct-hud');
-            if (hudEl && sel.anchorNode && hudEl.contains(sel.anchorNode)) return;
+            if (isInsideUi(sel.anchorNode)) return;
             const s = sel.toString().trim();
             if (s.length > 3) savedSelectedText = s;
         }
@@ -535,12 +584,13 @@
         return s;
     }
 
-    // Разблокировка выделения, копирования и внедрение стилей Luxe HUD 3.0
+    // Разблокировка выделения, копирования и внедрение стилей Luxe HUD 3.0 внутрь Shadow DOM
     function unlockSelection() {
-        if (document.getElementById('gemini-style-v10')) return;
-        const style = document.createElement('style');
-        style.id = 'gemini-style-v10';
-        style.textContent = `
+        const layer = ensureUiLayer();
+        if (layer && !layer.getElementById('gemini-style-v10')) {
+            const shadowStyle = document.createElement('style');
+            shadowStyle.id = 'gemini-style-v10';
+            shadowStyle.textContent = `
             @keyframes geminiPulseReady {
                 0%, 100% { transform: scale(1); opacity: 0.95; }
                 50% { transform: scale(1.25); opacity: 1; box-shadow: 0 0 14px #22c55e; }
@@ -661,7 +711,18 @@
                 background: rgba(56, 189, 248, 0.08);
             }
         `;
-        (document.head || document.documentElement).appendChild(style);
+            layer.appendChild(shadowStyle);
+        }
+
+        if (!uiSelectionStyleInjected) {
+            uiSelectionStyleInjected = true;
+            const head = document.head || document.documentElement;
+            if (head) {
+                const selStyle = document.createElement('style');
+                selStyle.textContent = '* { -webkit-user-select: text !important; -moz-user-select: text !important; user-select: text !important; }';
+                head.appendChild(selStyle);
+            }
+        }
 
         ['copy', 'cut', 'selectstart', 'contextmenu'].forEach(evt => {
             document.addEventListener(evt, e => e.stopImmediatePropagation(), true);
@@ -706,10 +767,10 @@
     }
 
     function setOutput(text, color = '#4ade80', fontSize = '15px') {
-        const out = document.getElementById('gemini-out');
-        const miniOut = document.getElementById('gemini-mini-out');
-        const dot = document.getElementById('gemini-status-dot');
-        const miniDot = document.getElementById('gemini-mini-status-led');
+        const out = uiById('gemini-out');
+        const miniOut = uiById('gemini-mini-out');
+        const dot = uiById('gemini-status-dot');
+        const miniDot = uiById('gemini-mini-status-led');
 
         if (out) {
             out.style.color = color;
@@ -752,26 +813,25 @@
         updateLed(miniDot);
     }
 
-    function ensureHUD() {
+    function ensureHUD(forceTopLayer = false) {
         unlockSelection();
 
         // Горячая подгрузка ключа, если пользователь привязал его в соседней вкладке AI Studio
         const storedKey = _getValue("GEMINI_API_KEY", HARDCODED_KEY);
         if (storedKey && storedKey !== apiKey) {
             apiKey = storedKey;
-            const dot = document.getElementById('gemini-status-dot');
+            const dot = uiById('gemini-status-dot');
             if (dot && !autopilotEnabled) dot.style.background = '#22c55e';
-            const out = document.getElementById('gemini-out');
+            const out = uiById('gemini-out');
             if (out && out.innerText.includes('API')) {
                 setOutput('Готов к авто-ответу', '#4ade80', '15px');
             }
         }
 
-        const fs = document.fullscreenElement || document.mozFullScreenElement || document.webkitFullscreenElement;
-        const target = fs || document.body || document.documentElement;
+        const target = ensureUiLayer(forceTopLayer);
         if (!target) return;
 
-        let existing = document.getElementById('gemini-direct-hud');
+        let existing = uiById('gemini-direct-hud');
         if (existing) {
             if (existing.parentElement !== target) target.appendChild(existing);
             if (!hudHiddenByUser) {
@@ -1105,22 +1165,19 @@
         const storedKey = _getValue("GEMINI_API_KEY", HARDCODED_KEY);
         if (storedKey && storedKey !== apiKey) apiKey = storedKey;
 
-        let modal = document.getElementById('gemini-key-modal');
+        const target = ensureUiLayer(true);
+        if (!target) return;
+
+        let modal = uiById('gemini-key-modal');
         if (modal) {
             const countSpan = modal.querySelector('#gemini-cache-count');
             if (countSpan) countSpan.innerText = getCacheCount();
             const modalInp = modal.querySelector('#gemini-modal-input');
             if (modalInp && apiKey) modalInp.value = apiKey;
             modal.style.display = 'block';
-            const fs = document.fullscreenElement || document.mozFullScreenElement || document.webkitFullscreenElement;
-            const target = fs || document.body || document.documentElement;
             if (modal.parentElement !== target) target.appendChild(modal);
             return;
         }
-
-        const fs = document.fullscreenElement || document.mozFullScreenElement || document.webkitFullscreenElement;
-        const target = fs || document.body || document.documentElement;
-        if (!target) return;
 
         modal = document.createElement('div');
         modal.id = 'gemini-key-modal';
@@ -1367,9 +1424,9 @@
             apiKey = val;
             _setValue("GEMINI_API_KEY", apiKey);
 
-            const dot = document.getElementById('gemini-status-dot');
+            const dot = uiById('gemini-status-dot');
             if (dot) dot.style.background = '#22c55e';
-            const out = document.getElementById('gemini-out');
+            const out = uiById('gemini-out');
             if (out && (out.innerText.includes('API') || out.innerText.includes('Готов'))) {
                 setOutput('Готов к авто-ответу', '#4ade80', '15px');
             }
@@ -1431,8 +1488,8 @@
 
     // Поиск вариантов ответов (одиночный и множественный выбор) с ограничением по контейнеру
     function findOptionElements(scopeRoot = null) {
-        const hudEl = document.getElementById('gemini-direct-hud');
-        const modalEl = document.getElementById('gemini-key-modal');
+        const hudEl = uiById('gemini-direct-hud');
+        const modalEl = uiById('gemini-key-modal');
         const isOutsideHUD = el => (!hudEl || !hudEl.contains(el)) && (!modalEl || !modalEl.contains(el)) && !el.closest('header, nav, footer');
         if (isNaurokHost()) {
             const root = scopeRoot || getNaurokGameRoot();
@@ -1534,8 +1591,8 @@
     // Сбор математических формул (MathJax/LaTeX) из области вопроса:
     // TeX-аннотации MathJax, alttext у <math>, data-formula/alt у картинок формул
     function collectMathText(rootElements) {
-        const hudEl = document.getElementById('gemini-direct-hud');
-        const modalEl = document.getElementById('gemini-key-modal');
+        const hudEl = uiById('gemini-direct-hud');
+        const modalEl = uiById('gemini-key-modal');
         const outside = el => el && (!hudEl || !hudEl.contains(el)) && (!modalEl || !modalEl.contains(el));
         const formulas = new Set();
 
@@ -1610,7 +1667,7 @@
 
     // Поиск подходящих изображений в области вопроса и вариантов
     function collectContentImages(rootElements) {
-        const hudEl = document.getElementById('gemini-direct-hud');
+        const hudEl = uiById('gemini-direct-hud');
         const seen = new Set();
         const urls = [];
 
@@ -1793,8 +1850,8 @@
 
     // Извлечение полного структурированного контекста вопроса
     function captureQuestionData(forceManual = false) {
-        const hudEl = document.getElementById('gemini-direct-hud');
-        const modalEl = document.getElementById('gemini-key-modal');
+        const hudEl = uiById('gemini-direct-hud');
+        const modalEl = uiById('gemini-key-modal');
         const isOutsideHUD = el => (!hudEl || !hudEl.contains(el)) && (!modalEl || !modalEl.contains(el));
 
         // 0. Проверяем, выделил ли пользователь текст вручную прямо сейчас
@@ -2013,7 +2070,7 @@
 
     // ==================== ТАЙМЕР И УМНАЯ ЗАДЕРЖКА ====================
     function getRemainingTestTimeSeconds() {
-        const hudEl = document.getElementById('gemini-direct-hud');
+        const hudEl = uiById('gemini-direct-hud');
         const timerSelectors = ['.c-test-timer', '.test-timer', '.b-test__timer', '[class*="timer"]', '.v-test-timer'];
         for (const sel of timerSelectors) {
             const el = document.querySelector(sel);
@@ -2216,7 +2273,7 @@
     }
 
     function findMatchingBlock(identifier) {
-        const hudEl = document.getElementById('gemini-direct-hud');
+        const hudEl = uiById('gemini-direct-hud');
         const idStr = String(identifier).trim().toUpperCase();
 
         const crossBlocks = Array.from(document.querySelectorAll('.v-block-answers-cross-block, .rk-cross__item, .matcher_item-content-box, .v-block-answers-table-numb, [class*="cross-block"]'))
@@ -2326,7 +2383,7 @@
 
     async function handleTextInput(answerText, scopeRoot = null) {
         try {
-            const hudEl = document.getElementById('gemini-direct-hud');
+            const hudEl = uiById('gemini-direct-hud');
             const inputRoot = scopeRoot || document;
             const inputs = Array.from(inputRoot.querySelectorAll('input[type="text"], input[type="number"], textarea'))
                 .filter(el => (!hudEl || !hudEl.contains(el)) && isVisibleElement(el) && !el.closest('header, nav, .search'));
@@ -2426,7 +2483,7 @@
     // ==================== ПРИМЕНЕНИЕ ОТВЕТА (УНИВЕРСАЛЬНЫЙ РЕШАТЕЛЬ) ====================
     async function applyAutoAnswer(parsed) {
         if (!parsed) return false;
-        const hudEl = document.getElementById('gemini-direct-hud');
+        const hudEl = uiById('gemini-direct-hud');
         const answerScope = isNaurokHost() ? getNaurokGameRoot() : null;
 
         // 1. Встановлення відповідності (Matching)
@@ -2670,7 +2727,7 @@
 
     // ==================== ПОИСК И НАЖАТИЕ КНОПКИ «ЗБЕРЕГТИ І ДАЛІ» ====================
     function findNextButton() {
-        const hudEl = document.getElementById('gemini-direct-hud');
+        const hudEl = uiById('gemini-direct-hud');
         const isOutsideHUD = el => !hudEl || !hudEl.contains(el);
 
         if (isNaurokHost()) {
@@ -2772,7 +2829,7 @@
         // Проверка локального кэша
         if (localCacheEnabled && !bypassCache && answerCache[cacheKey]) {
             const cachedAns = answerCache[cacheKey];
-            const modelBadge = document.getElementById('gemini-model-badge');
+            const modelBadge = uiById('gemini-model-badge');
             if (modelBadge) modelBadge.innerText = '• Кэш';
             handleSolvedAnswer(cachedAns, qData, true);
             return;
@@ -2797,7 +2854,7 @@
         if (progressTimer) clearInterval(progressTimer);
         progressTimer = setInterval(() => {
             seconds++;
-            const out = document.getElementById('gemini-out');
+            const out = uiById('gemini-out');
             if (out && out.innerText.includes('Поиск ответа')) {
                 setOutput(`⏳ Поиск ответа${imgLabel} (${seconds}с)...`, '#38bdf8', '15px');
             } else {
@@ -2910,7 +2967,7 @@ ${q}`;
                                 _setValue("ANSWER_CACHE_V10", answerCache);
                             }
 
-                            const modelBadge = document.getElementById('gemini-model-badge');
+                            const modelBadge = uiById('gemini-model-badge');
                             if (modelBadge) {
                                 modelBadge.innerText = '• ' + currentModel.replace('gemini-', '').replace('-preview', '');
                             }
@@ -3121,7 +3178,7 @@ ${q}`;
                 while (keys.length > 300) delete answerCache[keys.shift()];
                 _setValue("ANSWER_CACHE_V10", answerCache);
 
-                const countEl = document.querySelector('#gemini-cache-count');
+                const countEl = uiById('gemini-cache-count');
                 if (countEl) countEl.innerText = getCacheCount();
                 setOutput(`📥 Импортировано ${validEntries.length} ответов`, '#4ade80', '14px');
             } catch (e) {
@@ -3148,7 +3205,7 @@ ${q}`;
         GM_registerMenuCommand("👁 Показать / скрыть панель", () => {
             hudHiddenByUser = !hudHiddenByUser;
             ensureHUD();
-            const cur = document.getElementById('gemini-direct-hud');
+            const cur = uiById('gemini-direct-hud');
             if (cur) cur.style.display = hudHiddenByUser ? 'none' : 'block';
         });
         GM_registerMenuCommand("🗑 Очистить кэш ответов", () => {
@@ -3161,9 +3218,9 @@ ${q}`;
     }
 
     // Сохранение оверлея при полноэкранном режиме
-    document.addEventListener('fullscreenchange', ensureHUD);
-    document.addEventListener('mozfullscreenchange', ensureHUD);
-    document.addEventListener('webkitfullscreenchange', ensureHUD);
+    document.addEventListener('fullscreenchange', () => ensureHUD(true));
+    document.addEventListener('mozfullscreenchange', () => ensureHUD(true));
+    document.addEventListener('webkitfullscreenchange', () => ensureHUD(true));
 
     // Горячие клавиши: Alt+Q (решить), Alt+W (далее), Alt+H (скрыть/показать), Esc (стоп)
     window.addEventListener('keydown', e => {
@@ -3201,7 +3258,7 @@ ${q}`;
             if (stealthShieldEnabled) initAntiCheatShield();
             hudHiddenByUser = !hudHiddenByUser;
             ensureHUD();
-            const cur = document.getElementById('gemini-direct-hud');
+            const cur = uiById('gemini-direct-hud');
             if (cur) cur.style.display = hudHiddenByUser ? 'none' : 'block';
             showToast(hudHiddenByUser ? '🛡️ Стелс-режим: панель скрыта' : 'Панель восстановлена', 'info');
         }
@@ -3211,7 +3268,7 @@ ${q}`;
             e.preventDefault();
             hudHiddenByUser = !hudHiddenByUser;
             ensureHUD();
-            const cur = document.getElementById('gemini-direct-hud');
+            const cur = uiById('gemini-direct-hud');
             if (cur) cur.style.display = hudHiddenByUser ? 'none' : 'block';
         }
     });
