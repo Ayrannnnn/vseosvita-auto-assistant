@@ -4,7 +4,7 @@
 // @name:uk      Nota — Всеосвіта й На Урок
 // @name:en      Nota — Vseosvita & Naurok
 // @namespace    https://vseosvita.ua/
-// @version      10.8.2
+// @version      10.9.0
 // @description  Nota — помощник для тренировочных тестов на Всеосвіті и На Урок с Google Gemini.
 // @author       Antigravity
 // @updateURL    https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js
@@ -378,6 +378,7 @@
 
     let lastSolvedSignature = "";
     let isProcessing = false;
+    let flowRevision = 0;
     let processingStartedAt = 0;
     let isAdvancing = false;
     let cancelActiveDelay = null;
@@ -634,7 +635,7 @@
             .actions kbd { font:600 11px "Segoe UI",sans-serif; margin-left:6px; padding:2px 5px; border:1px solid #ffffff35; border-radius:5px; }
             .primary kbd { border-color:#1727123d; }
             .actions .glyph { margin-right:6px; color:inherit; }
-            .actions .primary { flex:1.22; }
+            .actions .primary { flex:1.05; }
             #gemini-hud-mini-body .mark { width:21px; height:21px; margin-left:5px; }
             #gemini-mini-status-led { color:var(--accent); }
             .grip { width:28px; height:11px; margin-right:auto; background:radial-gradient(circle,#65666d 1px,transparent 1.3px) 0 0/6px 6px; }
@@ -835,7 +836,7 @@
                 <div class="row actions">
                     <button id="gemini-go-btn" class="primary">${glyph("solve")}Решить <kbd>Alt Q</kbd></button>
                     <button id="gemini-stop-btn">Стоп <kbd>Esc</kbd></button>
-                    <button id="gemini-next-btn">${glyph("next")}Далее <kbd>Alt W</kbd></button>
+                    <button id="gemini-next-btn">${glyph("next")}${isNaurokHost() ? 'Відповісти' : 'Далее'} <kbd>Alt W</kbd></button>
                 </div>
             </div>
         `;
@@ -964,12 +965,8 @@
             nextBtn.onclick = (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (cancelActiveDelay) cancelActiveDelay();
-                isAdvancing = false;
-                const ok = clickNextQuestion();
-                if (!ok) {
-                    setOutput('Кнопка «Далі» не найдена', '#f87171', '13px');
-                }
+                if (cancelActiveDelay) return cancelActiveDelay();
+                advanceWhenReady();
             };
         }
 
@@ -1062,9 +1059,10 @@
     }
 
     function stopAutopilot() {
+        flowRevision++;
         autopilotEnabled = false;
         updateAutopilotUI();
-        if (cancelActiveDelay) cancelActiveDelay();
+        if (cancelActiveDelay) cancelActiveDelay(true);
         setOutput('Автопилот остановлен', '#cbd5e1', '14px');
         showToast('Автопилот остановлен', 'info');
     }
@@ -1095,7 +1093,7 @@
         modal.setAttribute('role', 'dialog');
         modal.setAttribute('aria-label', 'Настройки Nota');
         modal.innerHTML = `
-            <header>${notaMark}<strong>Настройки</strong><small>Nota 10.8.2</small>
+            <header>${notaMark}<strong>Настройки</strong><small>Nota 10.9.0</small>
                 ${iconButton('modal-close-btn', 'Закрыть', 'M6 6l12 12M18 6 6 18')}
             </header>
             <nav>
@@ -1695,6 +1693,315 @@
     }
 
     // Извлечение полного структурированного контекста вопроса
+    // IDs used by the public Vseosvita question catalogue (not the filter display order).
+    const vseTypes = {
+        1: 'single', 2: 'multiple', 3: 'text', 4: 'matching', 5: 'multiText',
+        6: 'gaps', 7: 'dropdown', 8: 'ordering', 12: 'boolean', 13: 'words',
+        16: 'range', 17: 'connector', 18: 'free'
+    };
+
+    function visibleVse(el) {
+        return el && el.getClientRects().length > 0 && isVisibleElement(el)
+            && !el.closest('[hidden], [aria-hidden="true"], [inert], header, nav, .search');
+    }
+
+    function captureVse() {
+        const visible = selector => [...document.querySelectorAll(selector)].filter(visibleVse);
+        const titles = visible('.v-test-questions-title, .v-test-question, .c-test-question, .test-question, .b-test__question');
+        const title = titles.find(el => el.closest('.active, [aria-current="true"]'))
+            || titles.find(el => el.getBoundingClientRect().bottom > 0 && el.getBoundingClientRect().top < innerHeight) || titles[0];
+        const container = title?.closest('[data-quest_type], [data-quest-type]')
+            || title?.closest('.question-item, .vr-quest, .v-test-go, .v-test-container, form.test-form, .v-block-test, .question-block_body')
+            || visible('[data-quest_type], [data-quest-type], .v-test-go, .question-item, form.test-form')[0]
+            || title?.closest('form, main, section');
+        if (!container) return null;
+        const root = title?.closest('.question-block_body') || container.querySelector('.question-block_body') || container;
+        const all = selector => [...root.querySelectorAll(selector)].filter(visibleVse);
+        const label = el => el?.labels?.[0] || el?.closest('.v-test-questions-radio-block, label');
+        const choices = [...root.querySelectorAll('input[type=radio],input[type=checkbox]')]
+            .filter(el => visibleVse(el) || visibleVse(label(el)));
+        const fields = all('input:not([type]), input[type=text], input[type=number], textarea, [contenteditable=true], [contenteditable=""]');
+        const selects = all('select');
+        const sliders = all('input[type=range], [role=slider]');
+        const buttons = all('.item-true-false');
+        const words = all('.word-queue-test_question_sentence-item');
+        const blocks = all('.v-block-answers-cross-block');
+        const cards = all('.match-quest_card');
+        const sorted = all('.v-sort-item, .ui-sortable > *, [data-sort]');
+        const gaps = all('.vr-fill-the-gap, .vr-fill-the-gap-select');
+        const typeId = container.getAttribute('data-quest_type') || container.getAttribute('data-quest-type');
+        const inferred = buttons.length ? 'boolean' : cards.length ? 'connector' : blocks.length ? 'matching'
+            : words.length ? 'words' : sliders.length ? 'range'
+            : sorted.length || selects.some(el => el.matches('.vr-queue-select')) ? 'ordering'
+            : selects.length ? 'dropdown' : gaps.length ? 'gaps'
+            : choices.length > 1 ? (choices[0].type === 'checkbox' ? 'multiple' : 'single')
+            : fields.some(el => el.matches('textarea,[contenteditable]')) ? 'free'
+            : fields.length > 1 ? 'multiText' : fields.length ? 'text' : '';
+        const qType = typeId ? vseTypes[typeId] : inferred;
+        if (!qType) return typeId ? { unsupported: true } : null;
+
+        const stem = (title && root.contains(title) ? title : root).cloneNode(true);
+        stem.querySelectorAll('script,style,.v-test-go-body-test-button,[class*="timer"],[hidden]').forEach(el => el.remove());
+        const markers = stem.querySelectorAll('.vr-fill-the-gap,.vr-fill-the-gap-select');
+        const blanks = markers.length ? markers : stem.querySelectorAll('select,input:not([type]),input[type=text],input[type=number],textarea,[contenteditable]');
+        blanks.forEach((el, i) => el.replaceWith(' [' + (i + 1) + '] '));
+        const questionText = stem.textContent.replace(/\s+/g, ' ').trim() || container.dataset.title || '';
+        const imageUrls = collectContentImages([root]);
+        const describe = el => [extractCleanText(el), ...[...el.querySelectorAll('img')].map(img => {
+            const n = imageUrls.indexOf(img.currentSrc || img.src || img.dataset.src);
+            return img.alt || (n >= 0 ? 'Зображення ' + (n + 1) : '');
+        })].filter(Boolean).join(' ');
+        const numbered = list => list.map((item, i) => (i + 1) + ') ' + item).join('\n');
+        const plan = { root, container, type: qType, nodes: [], preview: !!container.closest('.is-view') };
+        let details = '', instruction = '';
+        if (['single','multiple','boolean'].includes(qType)) {
+            if (!choices.length && !buttons.length && !container.closest('.is-view')) return null;
+            plan.nodes = buttons.length ? buttons : choices;
+            plan.labels = plan.nodes.map(el => describe(label(el) || el) || el.value);
+            details = numbered(plan.labels);
+            instruction = qType === 'multiple' ? 'Номери всіх правильних варіантів.' : 'Один номер правильного варіанта.';
+        } else if (['matching','connector'].includes(qType) && !selects.length) {
+            const items = cards.length ? cards : blocks;
+            const right = el => el.matches('.desc') || el.closest('.v-col-last')
+                || /^[А-ЯІЇЄA-Z]/i.test(extractCleanText(el.querySelector('.v-block-answers-table-numb')));
+            plan.nodes = items.filter(el => !right(el));
+            plan.right = items.filter(right);
+            details = 'Ліворуч:\n' + numbered(plan.nodes.map(describe)) + '\nПраворуч:\n' + numbered(plan.right.map(describe));
+            instruction = 'Для кожного лівого елемента за порядком вкажи номер правого, 0 якщо пари немає. Не повторюй номер.';
+        } else if (qType === 'words' || qType === 'ordering') {
+            plan.nodes = words.length ? words : selects.length ? selects : sorted;
+            plan.ranks = !!selects.length;
+            plan.labels = plan.nodes.map(el => {
+                const row = el.closest('.v-test-questions-select-block, tr, li');
+                if (!row || !plan.ranks) return describe(el);
+                const copy = row.cloneNode(true);
+                copy.querySelectorAll('select').forEach(select => select.remove());
+                return describe(copy);
+            });
+            details = numbered(plan.labels);
+            instruction = 'Вкажи номери елементів у правильному порядку, кожен рівно один раз.';
+        } else if (selects.length || qType === 'dropdown') {
+            plan.nodes = selects;
+            plan.options = selects.map(el => [...el.options].filter(o => !o.disabled && o.value !== '' && !/^(\?|оберіть|виберіть|select)/i.test(o.text.trim())));
+            const rows = plan.options.length ? plan.options.map(opts => opts.map(o => o.text.trim()))
+                : gaps.map(el => extractCleanText(el.querySelector('strong')).split(/,\s*/));
+            plan.optionLabels = rows;
+            details = rows.map((opts, i) => '[' + (i+1) + '] ' + numbered(opts)).join('\n');
+            instruction = 'Для кожного пропуску вкажи номер відповіді з його власного списку.';
+        } else if (qType === 'range') {
+            plan.nodes = sliders;
+            details = all('.range-mark-label').map(describe).join(' ') + ' ' + sliders.map(el =>
+                JSON.stringify({ min: el.min || el.getAttribute('aria-valuemin') || 0, max: el.max || el.getAttribute('aria-valuemax') || 100, step: el.step || el.dataset.step || 1 })).join(' ');
+            instruction = 'Вкажи числове значення для кожної шкали без одиниць виміру.';
+        } else {
+            plan.nodes = fields;
+            details = numbered(fields.map(el => el.getAttribute('aria-label') || extractCleanText(label(el) || el.parentElement.querySelector('.control-label')) || el.placeholder || 'Відповідь'));
+            instruction = qType === 'free' ? 'Дай повну відповідь на завдання одним текстовим рядком.'
+                : 'Для кожного поля у порядку появи вкажи окремий рядок. Збережи коми, знаки та регістр.';
+        }
+        plan.count = plan.nodes.length || gaps.length || (['range','free'].includes(qType) ? 1 : 0);
+        const count = plan.count;
+        const formattedBody = [questionText, details, collectMathText([root])].filter(Boolean).join('\n');
+        const rule = 'Тип: ' + qType + '. ' + instruction + ' Поверни лише JSON-масив без пояснень. Нумерація від 1. Кількість елементів завдання: ' + count;
+        return { qType, questionText, formattedBody, imageUrls, plan, rule,
+            signature: JSON.stringify(['vse2', qType, formattedBody, imageUrls, count]) };
+    }
+
+    function captureNaurokGroups() {
+        const root = document.querySelector('#tb-app') || document.querySelector('.tb-game') || document;
+        const groups = [...root.querySelectorAll('.tb-answers, .question-options, .quiz-answers, .tb-single-opts')].filter(visibleVse);
+        const previews = groups.filter(el => el.matches('.tb-single-opts'));
+        if (previews.length > 1) {
+            const current = previews.find(el => el.getBoundingClientRect().bottom > 0 && el.getBoundingClientRect().top < innerHeight) || previews[0];
+            groups.splice(0, groups.length, current);
+        }
+        if (!groups.length) return null;
+        const titles = [...root.querySelectorAll('.tb-question-text,.question-text,.quiz-question-text,.tb-single-q-text')].filter(visibleVse);
+        const parts = [];
+        for (const group of groups) {
+            const title = titles.filter(t => t.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+            if (!title) return null;
+            let nodes = [...group.querySelectorAll('.tb-answer,.tb-single-opt,.answer-option,[role=radio],[role=checkbox]')].filter(visibleVse);
+            nodes = nodes.filter(el => !nodes.some(parent => parent !== el && parent.contains(el)));
+            if (nodes.length < 2) return null;
+            const labels = nodes.map((el,i) => {
+                const key = extractCleanText(el.querySelector('.tb-answer-key')) || LETTERS_LAT[i] || i+1;
+                return key + ') ' + (extractCleanText(el.querySelector('.tb-rich') || el) || el.querySelector('img')?.alt || '[зображення]');
+            });
+            const section = group.closest('.tb-question,.question-item,.quiz-question,.tb-single-q, .tb-game') || group.parentElement;
+            const hint = [title.innerText, group.getAttribute('aria-label'), ...[...section.querySelectorAll('.tb-question-hint,.tb-hint,.question-hint,.tb-question-type,.tb-chip,.tb-instruction')].filter(visibleVse).map(el => el.innerText)].join(' ');
+            const multiple = group.matches('.is-multiple,.is-check,.is-multi,[data-type=multiple],[aria-multiselectable=true]')
+                || nodes.some(el => el.matches('[role=checkbox],input[type=checkbox]') || el.querySelector('input[type=checkbox],.is-check,.tb-answer-checkbox'))
+                || /кілька|декілька|оберіть\s+(усі|всі)|кількох|несколько|выберите все|multiple|дві правильн|три правильн/i.test(hint);
+            parts.push({ title, group, nodes, labels, multiple });
+        }
+        const roots = [...new Set(parts.flatMap(p => [p.title, p.group]))];
+        const imageUrls = collectContentImages(roots);
+        const formattedBody = parts.map((p,i) => 'Питання ' + (i+1) + (p.multiple ? ' (кілька відповідей)' : ' (одна відповідь)') +
+            '\n' + extractCleanText(p.title) + '\n' + p.labels.map((label,j) => (j+1) + '. ' + label).join('\n')).join('\n\n') + collectMathText(roots);
+        return { qType: parts.length > 1 ? 'groups' : parts[0].multiple ? 'multiple' : 'single',
+            questionText: extractCleanText(parts[0].title), formattedBody, imageUrls,
+            signature: JSON.stringify(['naurok2', formattedBody, imageUrls]),
+            plan: { type: 'groups', parts, root, preview: !!previews.length, nodes: parts.flatMap(p => p.nodes) },
+            rule: 'Поверни лише JSON. Для кожного питання дай масив номерів правильних варіантів від 1, без літер. ' +
+                (parts.length === 1 ? 'Один масив, наприклад [2].' : 'Масив з ' + parts.length + ' масивів у порядку питань, наприклад [[2],[1,3]].') };
+    }
+
+    function decodePlan(raw, plan) {
+        const data = JSON.parse(String(raw).trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi, ''));
+        const values = Array.isArray(data) ? data : [data];
+        const { nodes, type } = plan;
+        const index = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
+        const unique = a => new Set(a).size === a.length;
+        const choices = (a, count, multi) => Array.isArray(a) && a.length && (multi || a.length === 1)
+            && unique(a) && a.every(n => index(n, count));
+        let valid = false, display = '';
+        if (type === 'groups') {
+            const answers = plan.parts.length === 1 && !Array.isArray(values[0]) ? [values] : values;
+            valid = answers.length === plan.parts.length && answers.every((a,i) => choices(a, plan.parts[i].nodes.length, plan.parts[i].multiple));
+            if (valid) return { values: answers, display: answers.map((a,i) =>
+                (answers.length > 1 ? (i+1) + '. ' : '') + a.map(n => plan.parts[i].labels[n-1]).join(', ')).join('\n') };
+        } else if (['single','multiple','boolean'].includes(type)) {
+            valid = choices(values, nodes.length, type === 'multiple');
+            display = values.map(n => plan.labels[n-1]).join(', ');
+        } else if (plan.right) {
+            valid = values.length === nodes.length && values.every(n => n === 0 || index(n, plan.right.length))
+                && unique(values.filter(Boolean)) && values.some(Boolean) && (type !== 'connector' || !values.includes(0));
+            display = values.map((n,i) => (i+1) + ' → ' + (n || '—')).join(', ');
+        } else if (plan.options) {
+            valid = values.length === plan.optionLabels.length && values.every((n,i) => index(n, plan.optionLabels[i].length));
+            if (valid) display = values.map((n,i) => plan.optionLabels[i][n-1]).join(' · ');
+        } else if (type === 'ordering' || type === 'words') {
+            valid = values.length === nodes.length && choices(values, nodes.length, true);
+            display = values.map(n => plan.labels[n-1]).join(type === 'words' ? ' ' : ' → ');
+        } else {
+            valid = values.length === plan.count && values.every(v =>
+                (typeof v === 'string' || typeof v === 'number') && String(v).trim() !== '');
+            display = values.join(' · ');
+        }
+        if (!valid || !plan.count) throw Error('Неполный или неверный ответ');
+        return { values, display };
+    }
+
+    function optionSelected(el) {
+        return el.matches(':checked,.active,.selected,.is-selected,.is-active,.checked,.is-checked,.matched,.connected,[aria-selected=true],[aria-pressed=true],[aria-checked=true]')
+            || !!el.querySelector('input:checked');
+    }
+
+    async function applyPlan(plan, values) {
+        const { nodes, type } = plan;
+        const wait = () => new Promise(resolve => setTimeout(resolve, 100));
+        if (plan.preview || !nodes.length || nodes.some(el => !el.isConnected || el.matches(':disabled,[readonly],[aria-disabled=true]'))) return false;
+        if (type === 'groups' || ['single','multiple','boolean'].includes(type)) {
+            const parts = plan.parts || [{ nodes, multiple: type === 'multiple' }];
+            for (const [i, part] of parts.entries()) {
+                const wanted = plan.parts ? values[i] : values;
+                for (const [j, el] of part.nodes.entries()) {
+                    const choose = wanted.includes(j+1);
+                    if (!el.isConnected) return false;
+                    if ((choose || part.multiple) && optionSelected(el) !== choose) {
+                        el.click();
+                        await wait();
+                    }
+                }
+            }
+            plan.confirmed = () => parts.every((part,i) => part.nodes.every((el,j) =>
+                el.isConnected && optionSelected(el) === (plan.parts ? values[i] : values).includes(j+1)));
+            return plan.confirmed();
+        }
+        if (plan.right) {
+            for (const [i,n] of values.entries()) {
+                if (!n) continue;
+                nodes[i].click();
+                await wait();
+                plan.right[n-1].click();
+                await wait();
+            }
+            plan.confirmed = () => values.every((n,i) => !n || (optionSelected(nodes[i]) && optionSelected(plan.right[n-1])));
+            return plan.confirmed();
+        }
+        if (type === 'words' || (type === 'ordering' && !plan.ranks)) {
+            const desired = values.map(n => nodes[n-1]);
+            const current = () => [...plan.root.querySelectorAll('*')].filter(el => nodes.includes(el));
+            if (type === 'words' && !nodes[0].closest('.ui-sortable') && !nodes[0].draggable) {
+                for (const el of desired) { el.click(); await wait(); }
+            } else {
+                for (const [i,el] of desired.entries()) {
+                    const target = current()[i];
+                    if (!target) return false;
+                    if (target !== el) {
+                        dragSortableItem(el.querySelector('.ui-sortable-handle') || el, target, false);
+                        await wait();
+                    }
+                }
+            }
+            plan.confirmed = () => {
+                const order = current();
+                return desired.every((el,i) => order[i] === el) && (type !== 'words' || nodes.every(optionSelected)
+                    || nodes.every(el => !el.closest('.word-queue-test_question_sentence-row')));
+            };
+            return plan.confirmed();
+        }
+
+        // A custom ARIA slider has no native value setter. Only accept a value
+        // confirmed by the widget after its own keyboard handler runs.
+        if (type === 'range' && nodes.some(el => el.matches('[role=slider]:not(input)'))) {
+            if (nodes.length !== 1) return false;
+            const slider = nodes[0];
+            const read = () => Number(slider.getAttribute('aria-valuenow'));
+            const start = read(), end = Number(String(values[0]).replace(',', '.'));
+            const step = Number(slider.dataset.step || 1);
+            const steps = Math.abs(end - start) / step;
+            if (!slider.hasAttribute('aria-valuenow') || !Number.isFinite(end) || !(step > 0)
+                || end < Number(slider.getAttribute('aria-valuemin') ?? 0)
+                || end > Number(slider.getAttribute('aria-valuemax') ?? 100)
+                || steps > 200 || Math.abs(steps - Math.round(steps)) > 1e-6) return false;
+            const key = end > start ? 'ArrowRight' : 'ArrowLeft';
+            for (let i = 0; i < Math.round(steps); i++) {
+                const previous = read();
+                for (const event of ['keydown','keyup']) {
+                    slider.dispatchEvent(new KeyboardEvent(event, {key, code:key, bubbles:true, cancelable:true}));
+                }
+                await new Promise(resolve => setTimeout(resolve, 16));
+                if (!slider.isConnected || Math.abs(read()-end) >= Math.abs(previous-end)) return false;
+                if (Math.abs(read()-end) < 1e-6) break;
+            }
+            plan.confirmed = () => slider.isConnected && Math.abs(read()-end) < 1e-6;
+            return plan.confirmed();
+        }
+
+        // Resolve every value before the first edit. A position list is the inverse of item order.
+        const edits = nodes.map((el,i) => {
+            if (plan.ranks) {
+                const rank = values.indexOf(i+1)+1;
+                const option = [...el.options].find(o => !o.disabled && Number(o.text.trim()) === rank);
+                return option?.value;
+            }
+            if (plan.options) return plan.options[i][values[i]-1].value;
+            const value = String(values[i]);
+            if (el.matches('input[type=range], input[type=number]')) {
+                const probe = el.cloneNode();
+                const numeric = value.replace(',', '.');
+                probe.value = numeric;
+                if (!numeric.trim() || !probe.value || !probe.validity.valid || Number(probe.value) !== Number(numeric)) return;
+                return probe.value;
+            }
+            if (el.maxLength >= 0 && value.length > el.maxLength) return;
+            return value;
+        });
+        if (edits.some(v => v === undefined)) return false;
+        for (const [i,el] of nodes.entries()) {
+            if (!el.isConnected) return false;
+            if (el.isContentEditable) el.textContent = edits[i];
+            else Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, edits[i]);
+            for (const event of ['input','change']) el.dispatchEvent(new Event(event, { bubbles: true }));
+        }
+        await wait();
+        plan.confirmed = () => nodes.every((el,i) => el.isConnected && (el.isContentEditable ? el.textContent : el.value) === edits[i]
+            && (!el.validity || el.validity.valid));
+        return plan.confirmed();
+    }
+
     function captureQuestionData(forceManual = false) {
         const hudEl = uiById('gemini-direct-hud');
         const modalEl = uiById('gemini-key-modal');
@@ -1713,8 +2020,11 @@
         }
 
         if (isNaurokHost()) {
-            return captureNaurokQuestion(getNaurokGameRoot());
+            return captureNaurokGroups() || captureNaurokQuestion(getNaurokGameRoot());
         }
+
+        const structured = captureVse();
+        if (structured) return structured.unsupported ? null : structured;
 
         // 1. Поиск заголовка/формулировки вопроса
         const qTitleSelectors = [
@@ -1932,6 +2242,7 @@
 
     function calculateSmartDelay(questionText, remainingSec) {
         if (!smartDelayEnabled || delayProfile === 'none') return 0;
+        if (isNaurokHost() && delayProfile === 'smart') return 1;
         if (delayProfile === 'fast') {
             if (remainingSec !== null && remainingSec < 60) return 1;
             return 2 + Math.floor(Math.random() * 3); // 2-4 сек
@@ -1977,7 +2288,7 @@
         }
 
         if (MouseEvt) {
-            ['mousedown', 'mouseup', 'click'].forEach(name => {
+            ['mousedown', 'mouseup'].forEach(name => {
                 try {
                     element.dispatchEvent(new MouseEvt(name, { bubbles: true, cancelable: true, button: 0, view: win }));
                 } catch (err) {
@@ -1988,6 +2299,7 @@
 
         try {
             if (typeof element.click === 'function') element.click();
+            else element.dispatchEvent(new MouseEvt('click', { bubbles:true, cancelable:true }));
         } catch (e) {}
     }
 
@@ -2576,20 +2888,18 @@
         const hudEl = uiById('gemini-direct-hud');
         const isOutsideHUD = el => !hudEl || !hudEl.contains(el);
 
+        const available = el => el.getClientRects().length && isVisibleElement(el) && isOutsideHUD(el)
+            && !el.closest('[hidden], [inert], [aria-hidden=true], [aria-disabled=true]') && !el.matches(':disabled, .disabled, .is-disabled');
         if (isNaurokHost()) {
-            const root = getNaurokGameRoot() || document;
-            const submitBtn = root.querySelector('.tb-btn.is-primary, .tb-answers-submit, button.tb-submit, [data-action="submit"]');
-            if (submitBtn && isVisibleElement(submitBtn) && isOutsideHUD(submitBtn)) {
-                return submitBtn;
-            }
-            const interactive = Array.from(root.querySelectorAll('button, [role="button"], input[type="button"], input[type="submit"]')).filter(isOutsideHUD).filter(isVisibleElement);
-            for (const el of interactive) {
-                const txt = (el.innerText || el.value || el.textContent || '').trim().toLowerCase();
-                if (txt === 'відповісти' || txt === 'далі' || txt === 'підтвердити' || txt === 'зберегти') {
-                    return el;
-                }
-            }
-            return null;
+            const actions = [...document.querySelectorAll('button, [role=button], input[type=button], input[type=submit], a.tb-btn, .tb-answers-submit, [data-action=submit]')]
+                .filter(el => available(el) && !el.closest('.tb-answer, .answer-option, [role=radio], [role=checkbox], .modal-backdrop'));
+            const names = el => [el.innerText, el.value, el.getAttribute('aria-label'), el.title]
+                .filter(Boolean).map(name => name.trim().toLowerCase().replace(/\s+/g, ' '));
+            const answer = /^(відповісти|ответить|підтвердити|зберегти|submit|answer)(?:$|\s|[!→(])/;
+            const next = /^(далі|далее|наступне запитання|next)(?:$|\s|[!→(])/;
+            return actions.find(el => names(el).some(t => answer.test(t)))
+                || actions.find(el => el.matches('.tb-answers-submit, .tb-submit, #tb-app [data-action=submit]'))
+                || actions.find(el => names(el).some(t => next.test(t))) || null;
         }
 
         function isMatchText(txt) {
@@ -2613,13 +2923,13 @@
         ];
 
         for (const sel of vseosvitaSelectors) {
-            const els = Array.from(document.querySelectorAll(sel)).filter(isOutsideHUD);
+            const els = Array.from(document.querySelectorAll(sel)).filter(available);
             for (const el of els) {
                 if (isMatchText(el.innerText || el.value)) return el;
             }
         }
 
-        const interactive = Array.from(document.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]')).filter(isOutsideHUD);
+        const interactive = Array.from(document.querySelectorAll('button, a, [role="button"], input[type="button"], input[type="submit"]')).filter(available);
         for (const el of interactive) {
             const cls = typeof el.className === 'string' ? el.className : '';
             if (cls.includes('body-test-button') && !cls.includes('v-blue-button-test')) continue;
@@ -2627,6 +2937,21 @@
         }
 
         return null;
+    }
+
+    let waitingForSubmit = false;
+    async function advanceWhenReady(stillCurrent = () => true) {
+        if (waitingForSubmit || isAdvancing) return false;
+        waitingForSubmit = true;
+        try {
+            for (let i = 0; i < 16; i++) {
+                if (!stillCurrent()) return false;
+                if (clickNextQuestion()) return true;
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            showToast(isNaurokHost() ? 'Кнопка «Відповісти» пока недоступна' : 'Кнопка «Далі» пока недоступна', 'error');
+            return false;
+        } finally { waitingForSubmit = false; }
     }
 
     function clickNextQuestion() {
@@ -2662,6 +2987,7 @@
             return;
         }
 
+        qData.revision = ++flowRevision;
         const q = qData.formattedBody;
         const cacheKey = qData.signature;
         savedSelectedText = ""; // очищаем старое выделение
@@ -2677,6 +3003,8 @@
             const cachedAns = answerCache[cacheKey];
             const modelBadge = uiById('gemini-model-badge');
             if (modelBadge) modelBadge.innerText = '• Кэш';
+            isProcessing = true;
+            processingStartedAt = Date.now();
             handleSolvedAnswer(cachedAns, qData, true);
             return;
         }
@@ -2749,6 +3077,8 @@
 Напиши ТІЛЬКИ точну відповідь (одне слово, словосполучення або число), БЕЗ крапки в кінці та без лапок і пояснень.`;
         }
 
+        if (qData.plan) typeRule = qData.rule + ' Використовуй числа для номерів, текстові значення бери у подвійні лапки.';
+
         const cotPrefix = cotModeEnabled
             ? `РЕЖИМ ГЛИБОКОГО МІРКУВАННЯ: спочатку проаналізуй завдання покроково (внутрішньо, без виводу міркувань у відповідь), визнач тип питання, відкинь неправильні варіанти, і лише потім дай фінальну відповідь СТРОГО у форматі нижче.\n\n`
             : '';
@@ -2786,7 +3116,9 @@ ${q}`;
 
                             let cleanAns = "";
                             try {
-                                cleanAns = sanitizeAnswer(extractAnswerFromResponse(res.responseText));
+                                const raw = extractAnswerFromResponse(res.responseText);
+                                cleanAns = qData.plan ? raw : sanitizeAnswer(raw);
+                                if (qData.plan) decodePlan(cleanAns, qData.plan);
                             } catch (parseErr) {
                                 isProcessing = false;
                                 setOutput('Ошибка парсинга ответа', '#f87171', '13px');
@@ -2848,7 +3180,7 @@ ${q}`;
                                 setTimeout(() => doRequest(modelIndex, retryAttempt), 2000);
                                 return;
                             }
-                            console.warn(`[Quiz Assistant v10.8.2] Model ${currentModel} returned ${res.status}, failover...`);
+                            console.warn(`[Quiz Assistant v10.9.0] Model ${currentModel} returned ${res.status}, failover...`);
                             doRequest(modelIndex + 1, 0);
                         }
                     },
@@ -2876,40 +3208,60 @@ ${q}`;
     }
 
     function handleSolvedAnswer(cleanAns, qData, fromCache = false) {
+        if (qData.revision !== flowRevision) {
+            isProcessing = false;
+            return;
+        }
+        let solution;
+        if (qData.plan) {
+            try { solution = decodePlan(cleanAns, qData.plan); }
+            catch {
+                isProcessing = false;
+                setOutput('Ответ неполный. Повторите запрос.', '#f87171');
+                return;
+            }
+        }
         const remSec = getRemainingTestTimeSeconds();
-        let delaySec = fromCache ? (delayProfile === 'none' || !smartDelayEnabled ? 0 : 1) : calculateSmartDelay(qData.formattedBody, remSec);
+        let delaySec = qData.plan?.preview ? 0 : fromCache ? (delayProfile === 'none' || !smartDelayEnabled ? 0 : 1) : calculateSmartDelay(qData.formattedBody, remSec);
 
         async function finishQuestionFlow() {
             cancelActiveDelay = null;
             const prefix = fromCache ? '💾 ' : '';
-            const displayAnswer = formatChoiceAnswer(cleanAns, qData);
+            const displayAnswer = solution?.display || formatChoiceAnswer(cleanAns, qData);
             setOutput(prefix + displayAnswer, '#4ade80', displayAnswer.length > 25 ? '14px' : '17px');
 
-            try {
-                if (autoClickOption) {
-                    const parsed = parseAnswer(cleanAns, qData.qType);
-                    await applyAutoAnswer(parsed);
+            const stillCurrent = () => {
+                if (qData.revision !== flowRevision) return false;
+                if (!qData.plan) return true;
+                const current = captureQuestionData();
+                if (current?.plan?.root !== qData.plan.root) return false;
+                if (qData.qType === 'words' || (qData.qType === 'ordering' && !qData.plan.ranks)) {
+                    return current.questionText === qData.questionText && qData.plan.nodes.every(el => current.plan.root.contains(el));
                 }
-            } catch (clickErr) {
-                console.error("[Quiz Assistant v10.5.1] Auto-click error:", clickErr);
-            }
-
-            if (autoAdvanceNext && autopilotEnabled) {
-                const pauseMs = smartDelayEnabled ? (remSec && remSec < 120 ? 700 : 1400) : 900;
-                setTimeout(() => {
-                    clickNextQuestion();
-                    isProcessing = false;
-                    if (autopilotEnabled) {
-                        scheduleNextAutopilotStep();
-                    }
-                }, pauseMs);
-            } else if (autoAdvanceNext && !autopilotEnabled) {
-                // В обычном режиме если включен авто-переход, тоже нажимаем Далее
-                setTimeout(() => {
-                    clickNextQuestion();
-                    isProcessing = false;
-                }, 1000);
-            } else {
+                return current.signature === qData.signature;
+            };
+            try {
+                if (!stillCurrent()) {
+                    setOutput('Вопрос изменился. Запросите новый ответ.', '#facc15');
+                    return;
+                }
+                if (!autoClickOption || qData.plan?.preview || qData.qType === 'auto') return;
+                const applied = solution ? await applyPlan(qData.plan, solution.values)
+                    : await applyAutoAnswer(parseAnswer(cleanAns, qData.qType));
+                if (!applied || !stillCurrent()) {
+                    if (autopilotEnabled && !stillCurrent()) scheduleNextAutopilotStep();
+                    else if (!applied && stillCurrent()) showToast('Проверьте ответ вручную. Переход остановлен.');
+                    return;
+                }
+                if (!autoAdvanceNext) return;
+                await new Promise(resolve => setTimeout(resolve, autopilotEnabled ? 750 : 1000));
+                const ready = () => autoAdvanceNext && stillCurrent() && (!solution || qData.plan.confirmed());
+                if (ready()) await advanceWhenReady(ready);
+                if (autopilotEnabled) scheduleNextAutopilotStep();
+            } catch (err) {
+                console.warn('[Nota] Не удалось применить ответ', err);
+                showToast('Проверьте ответ вручную. Переход остановлен.', 'error');
+            } finally {
                 isProcessing = false;
             }
         }
@@ -2919,7 +3271,7 @@ ${q}`;
             const isPanic = remSec !== null && remSec < 180;
             const prefix = fromCache ? "💾 Кэш" : (isPanic ? "⚡ Ускорение" : "🤔 Думаю");
 
-            setOutput(`${prefix} (${countdown}с): ${cleanAns}`, '#facc15', '14px');
+            setOutput(`${prefix} (${countdown}с): ${solution?.display || cleanAns}`, '#facc15', '14px');
 
             let delayTimer = setInterval(() => {
                 countdown--;
@@ -2927,12 +3279,17 @@ ${q}`;
                     clearInterval(delayTimer);
                     finishQuestionFlow();
                 } else {
-                    setOutput(`${prefix} (${countdown}с): ${cleanAns}`, '#facc15', '14px');
+                    setOutput(`${prefix} (${countdown}с): ${solution?.display || cleanAns}`, '#facc15', '14px');
                 }
             }, 1000);
 
-            cancelActiveDelay = () => {
+            cancelActiveDelay = (stop = false) => {
                 clearInterval(delayTimer);
+                if (stop) {
+                    cancelActiveDelay = null;
+                    isProcessing = false;
+                    return;
+                }
                 finishQuestionFlow();
             };
         } else {
@@ -3071,8 +3428,8 @@ ${q}`;
     // Горячие клавиши: Alt+Q (решить), Alt+W (далее), Alt+H (скрыть/показать), Esc (стоп)
     window.addEventListener('keydown', e => {
         if (e.key === 'Escape') {
-            if (cancelActiveDelay) cancelActiveDelay();
             if (autopilotEnabled) stopAutopilot();
+            else if (cancelActiveDelay) cancelActiveDelay();
             return;
         }
 
@@ -3091,9 +3448,8 @@ ${q}`;
         const isW = (e.code === 'KeyW' || e.key === 'w' || e.key === 'W' || e.key === 'ц' || e.key === 'Ц');
         if ((e.altKey || e.ctrlKey) && isW) {
             e.preventDefault();
-            if (cancelActiveDelay) cancelActiveDelay();
-            isAdvancing = false;
-            clickNextQuestion();
+            if (cancelActiveDelay) return cancelActiveDelay();
+            advanceWhenReady();
         }
 
                 const isS = (e.code === 'KeyS' || e.key === 's' || e.key === 'S' || e.key === 'ы' || e.key === 'Ы' || e.key === 'і' || e.key === 'І');
