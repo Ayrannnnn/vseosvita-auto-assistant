@@ -1,99 +1,86 @@
 import SwiftUI
+import WebKit
 
 @main
 struct NotaApp: App {
     var body: some Scene {
-        WindowGroup { StudyView().preferredColorScheme(.dark) }
+        WindowGroup { BrowserView().preferredColorScheme(.dark) }
     }
 }
 
-struct StudyView: View {
-    @State private var key = ""
-    @State private var question = ""
-    @State private var answer = ""
-    @State private var busy = false
+struct BrowserView: View {
     @StateObject private var site = StudyBrowser()
-    @State private var showingBrowser = false
-    @State private var images: [[String:Any]] = []
-    private let lime = Color(red: 0.77, green: 0.96, blue: 0.54)
-
+    @State private var settings = false
+    @State private var confirm = false
+    @Environment(\.scenePhase) var phase
+    let lime = Color(red:0.77,green:0.96,blue:0.54)
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Button { showingBrowser = true } label: {
-                        Label("Всеосвіта и На Урок", systemImage: "globe")
-                    }.accessibilityIdentifier("browser")
-                }.disabled(busy)
-                Section("Тренировка") {
-                    TextField("Вставьте задание", text: Binding(get: { question }, set: {
-                        question = $0; answer = ""; images = []
-                    }), axis: .vertical)
-                        .lineLimit(4...12)
-                        .accessibilityIdentifier("question")
-                    if !images.isEmpty { Text("Изображений для отправки: \(images.count)") }
-                    SecureField("Ключ Gemini", text: $key)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                }.disabled(busy)
-                Section {
-                    Button {
-                        busy = true
-                        answer = ""
-                        Task { await explain() }
-                    } label: {
-                        Text(busy ? "Подождите…" : "Разобрать задание")
-                            .bold().frame(maxWidth: .infinity).foregroundColor(.black)
+        VStack(spacing:8) {
+            HStack {
+                Menu("Nota") {
+                    Button("Всеосвіта") { site.open("vseosvita.ua") }
+                    Button("На Урок") { site.open("naurok.com.ua") }
+                    Button("Обновить") { site.stop(); site.web.reload() }
+                }.bold()
+                Button { site.stop(); site.web.goBack() } label: { Image(systemName:"chevron.left") }
+                TextField("Ссылка на тест",text:$site.address).keyboardType(.URL)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
+                    .onSubmit { site.open(site.address) }.accessibilityIdentifier("address")
+                Button { site.open(site.address) } label: { Image(systemName:"arrow.right.circle.fill") }
+                Button { settings = true } label: { Image(systemName:"gearshape") }.accessibilityIdentifier("settings")
+            }.padding(.horizontal,12)
+            SiteView(web:site.web)
+            if !site.message.isEmpty {
+                ScrollView { Text(site.message).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading) }
+                    .frame(maxHeight:65).padding(.horizontal)
+            }
+            HStack {
+                Button(site.busy ? "Стоп" : "Решить") {
+                    if site.busy { site.stop() }
+                    else if site.key.isEmpty { settings = true }
+                    else { site.run("solve") }
+                }.accessibilityIdentifier("solve").buttonStyle(PanelButton(color:site.busy ? .orange : lime))
+                Button(site.naurok ? "Відповісти" : "Далее") { site.run("next") }
+                    .accessibilityIdentifier("next").buttonStyle(PanelButton(color:.white.opacity(0.15))).disabled(site.busy)
+                Button(site.automatic ? "Стоп" : "Авто") {
+                    if site.automatic { site.stop() }
+                    else if site.key.isEmpty { settings = true }
+                    else { confirm = true }
+                }.buttonStyle(PanelButton(color:.purple.opacity(0.35))).disabled(site.busy && !site.automatic)
+            }.padding(.horizontal,10)
+        }.padding(.vertical,8).background(Color(white:0.1)).tint(lime)
+        .onAppear {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-fixture") { site.key = "test" }
+            #endif
+            if site.web.url == nil { site.open(site.address) }
+        }
+        .onChange(of:phase) { value in if value == .background && site.busy { site.stop() } }
+        .alert("Запустить автоответы?",isPresented:$confirm) {
+            Button("Начать") { site.run("auto") }
+            Button("Отмена",role:.cancel) {}
+        } message: { Text("Nota будет отправлять ответы на сайт и переходить дальше. Gemini может ошибаться. Для остановки нажмите «Стоп».") }
+        .sheet(isPresented:$settings) {
+            NavigationStack {
+                Form {
+                    Section("Gemini") {
+                        SecureField("Ключ API",text:$site.key).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Text("Вопросы и изображения отправляются Google Gemini при решении. Ключ хранится в памяти приложения.")
                     }
-                    .listRowBackground(lime)
-                    .accessibilityIdentifier("solve")
-                    .disabled(busy || key.isEmpty || question.isEmpty)
-                } footer: {
-                    Text("Текст и прикреплённые изображения отправляются Google Gemini только по нажатию кнопки. Ключ хранится в памяти до закрытия приложения.")
-                }
-                if !answer.isEmpty {
-                    Section("Разбор") { Text(answer).textSelection(.enabled) }
-                }
-                Section("Расширение Safari") {
-                    Text("Включите Nota в настройках расширений Safari. На Всеосвіті или На Урок откройте Nota через меню страницы и разрешите доступ к сайту. Ключ для панели вводится отдельно.")
-                }
-            }.navigationTitle("Nota").tint(lime)
-            .sheet(isPresented: $showingBrowser) {
-                BrowserSheet(site:site) { text, attachments in
-                    question = text; images = attachments; answer = ""; showingBrowser = false
-                }
+                    Section("Как пройти тест") {
+                        Text("Вставьте ссылку или выберите сайт в меню Nota. «Решить» отмечает ответ на странице. Проверьте выбор и нажмите «Далее» или «Відповісти».")
+                    }
+                }.navigationTitle("Nota").toolbar { Button("Готово") { settings = false } }
             }
         }
     }
+}
 
-    struct Reply: Decodable {
-        struct Candidate: Decodable {
-            struct Content: Decodable {
-                struct Part: Decodable { let text: String?; let thought: Bool? }
-                let parts: [Part]
-            }
-            let content: Content?
-        }
-        let candidates: [Candidate]?
-    }
-
-    @MainActor private func explain() async {
-        defer { busy = false }
-        do {
-            let endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
-            var request = URLRequest(url: URL(string: endpoint)!)
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue(key.trimmingCharacters(in: .whitespacesAndNewlines), forHTTPHeaderField: "x-goog-api-key")
-            let prompt = "Объясни решение по шагам на языке задания. Добавь способ проверки.\n" + question
-            let partsToSend: [[String:Any]] = [["text": prompt]] + images
-            request.httpBody = try JSONSerialization.data(withJSONObject: ["contents": [["parts": partsToSend]]])
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let status = (response as? HTTPURLResponse)?.statusCode else { throw URLError(.badServerResponse) }
-            guard status == 200 else { answer = "Gemini HTTP \(status)"; return }
-            let reply = try JSONDecoder().decode(Reply.self, from: data)
-            let parts = reply.candidates?.first?.content?.parts ?? []
-            answer = parts.filter { $0.thought != true }.compactMap { $0.text }.joined()
-            if answer.isEmpty { answer = "Gemini не вернул текст." }
-        } catch { answer = "Не удалось получить разбор. " + error.localizedDescription }
+struct PanelButton: ButtonStyle {
+    let color: Color
+    func makeBody(configuration:Configuration) -> some View {
+        configuration.label.font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+            .frame(maxWidth:.infinity,minHeight:48).foregroundColor(color == .orange || color == Color(red:0.77,green:0.96,blue:0.54) ? .black : .white)
+            .background(color,in:RoundedRectangle(cornerRadius:16)).opacity(configuration.isPressed ? 0.6 : 1)
     }
 }
