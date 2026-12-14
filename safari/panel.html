@@ -1,0 +1,64 @@
+<style>
+:host{color-scheme:dark}
+*{box-sizing:border-box;font:inherit}
+section{font:15px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:0;color:#fafafa;background:#191a20;padding:9px;border-radius:22px;border:1px solid #ffffff21;box-shadow:0 6px 26px #0003;text-align:left;overflow:auto;max-height:var(--max,80vh);overscroll-behavior:contain}
+button,select,input{color:inherit;background:#2a2b32;border:0;border-radius:14px;min-height:43px;padding:9px;font-weight:600;touch-action:manipulation}
+button{cursor:pointer;-webkit-touch-callout:none;user-select:none;min-width:0}
+button:active{filter:brightness(.85)}
+button:disabled{opacity:.48}
+input[type=text],input[type=password],#model,select{width:100%;font-size:16px;font-weight:400;padding:11px}
+input[type=checkbox],input[type=radio]{width:21px;height:21px;min-height:0;accent-color:#bcf482}
+.row{display:flex;gap:6px;align-items:stretch}
+.row>*{flex:1}
+.row+.row{margin-top:6px}
+.row>.icon{flex:0 0 43px;font-size:20px}
+#out{flex:1;padding:7px 9px;min-width:0;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap;max-height:108px;overflow:auto;color:#c5fa95;background:transparent;user-select:text}
+#out.error,#note{color:#ffc5a7}
+#solve,#save,#expand{background:#bff58a;color:#16191a}
+#auto{background:#40354e}
+#bar #auto{flex:.74}
+#bar #next{flex:1.08}
+#bar button{font-size:clamp(13px,4vw,17px);padding-inline:3px}
+#out,#note{font-size:14px}
+label{display:flex;gap:8px;align-items:center;justify-content:space-between;min-height:40px}
+a,small{color:#c5fa95;font-size:13px}
+h2{font-size:21px;font-weight:750;margin:0;align-self:center}
+#prefs,#sample{padding:5px 6px}
+#prefs>*+*,#practice>*+*{margin-top:7px}
+#prefs>button{width:100%}
+p{font-size:13px;color:#c4c4cf;margin:6px 0}
+#practice label{background:#30313b;padding:8px 12px;border-radius:10px;margin-top:5px}
+#practice input{accent-color:#bff58a}
+#practice h3{margin:10px 0;font-size:17px;font-weight:600}
+#practice button{width:100%}
+[hidden]{display:none!important}
+</style>
+<button id="expand" hidden>Nota</button>
+<section>
+<div id="prefs" hidden>
+<div class="row"><h2>Настройки</h2><button id="close" class="icon" aria-label="Закрыть">×</button></div>
+<small>NOTA · SAFARI 10.9.3</small>
+<input id="key" type="password" placeholder="Ключ Gemini API" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+<label>Запомнить ключ<input id="persist" type="checkbox"></label>
+<p>Сохранённый ключ остаётся в хранилище Userscripts. При решении вопрос и картинки отправляются Google Gemini.</p>
+<a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Получить ключ в Google AI Studio ↗</a>
+<div class="row"><button id="check">Проверить ключ</button><button id="demo">Пробный тест</button></div>
+<select id="models" aria-label="Модели Gemini" hidden></select>
+<input id="model" placeholder="Автовыбор модели" autocapitalize="off" spellcheck="false">
+<label>Выбирать ответ<input type="checkbox" id="fill"></label>
+<label>Переходить дальше<input type="checkbox" id="advance"></label>
+<label>Пауза перед заполнением<input type="checkbox" id="delay"></label>
+<label>Увеличить лимит ответа<input type="checkbox" id="deep"></label>
+<label>Сохранять ответы<input type="checkbox" id="remember"></label>
+<small id="count"></small>
+<div class="row"><button id="export">Экспорт</button><button id="import">Импорт</button><button id="clear">Очистить</button></div>
+<input hidden type="file" id="file" accept=".json,application/json">
+<div id="note" role="status"></div>
+<button id="save">Сохранить</button>
+</div>
+<div id="main">
+<div id="sample" hidden><div class="row"><small>Пробный тест</small><button id="exit">Закрыть</button></div><div id="practice"></div></div>
+<div class="row"><button id="out" aria-live="polite">Nota · Safari</button><button class="icon" id="settings" aria-label="Настройки">⚙</button><button class="icon" id="mini" aria-label="Свернуть">−</button></div>
+<div class="row" id="bar"><button id="solve">Решить</button><button id="next">Далее</button><button id="auto">Авто</button></div>
+</div>
+</section>
