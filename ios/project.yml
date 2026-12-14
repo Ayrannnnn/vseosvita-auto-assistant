@@ -12,7 +12,12 @@ targets:
   Nota:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - App
+      - path: Web/reader.js
+        buildPhase: resources
+    scheme:
+      testTargets: [NotaUITests]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ua.ayrannnnn.nota
@@ -22,6 +27,17 @@ targets:
     dependencies:
       - target: NotaSafari
         embed: true
+  NotaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Nota
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ua.ayrannnnn.nota.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Nota
   NotaSafari:
     type: app-extension
     platform: iOS

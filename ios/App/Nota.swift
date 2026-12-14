@@ -12,14 +12,26 @@ struct StudyView: View {
     @State private var question = ""
     @State private var answer = ""
     @State private var busy = false
+    @StateObject private var site = StudyBrowser()
+    @State private var showingBrowser = false
+    @State private var images: [[String:Any]] = []
     private let lime = Color(red: 0.77, green: 0.96, blue: 0.54)
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Button { showingBrowser = true } label: {
+                        Label("Всеосвіта и На Урок", systemImage: "globe")
+                    }.accessibilityIdentifier("browser")
+                }.disabled(busy)
                 Section("Тренировка") {
-                    TextField("Вставьте задание", text: $question, axis: .vertical)
+                    TextField("Вставьте задание", text: Binding(get: { question }, set: {
+                        question = $0; answer = ""; images = []
+                    }), axis: .vertical)
                         .lineLimit(4...12)
+                        .accessibilityIdentifier("question")
+                    if !images.isEmpty { Text("Изображений для отправки: \(images.count)") }
                     SecureField("Ключ Gemini", text: $key)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 }.disabled(busy)
@@ -33,9 +45,10 @@ struct StudyView: View {
                             .bold().frame(maxWidth: .infinity).foregroundColor(.black)
                     }
                     .listRowBackground(lime)
+                    .accessibilityIdentifier("solve")
                     .disabled(busy || key.isEmpty || question.isEmpty)
                 } footer: {
-                    Text("Текст отправляется в Google Gemini по нажатию кнопки. Не добавляйте личные данные. Ключ хранится только в памяти приложения.")
+                    Text("Текст и прикреплённые изображения отправляются Google Gemini только по нажатию кнопки. Ключ хранится в памяти до закрытия приложения.")
                 }
                 if !answer.isEmpty {
                     Section("Разбор") { Text(answer).textSelection(.enabled) }
@@ -44,6 +57,11 @@ struct StudyView: View {
                     Text("Включите Nota в настройках расширений Safari. На Всеосвіті или На Урок откройте Nota через меню страницы и разрешите доступ к сайту. Ключ для панели вводится отдельно.")
                 }
             }.navigationTitle("Nota").tint(lime)
+            .sheet(isPresented: $showingBrowser) {
+                BrowserSheet(site:site) { text, attachments in
+                    question = text; images = attachments; answer = ""; showingBrowser = false
+                }
+            }
         }
     }
 
@@ -67,7 +85,8 @@ struct StudyView: View {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue(key.trimmingCharacters(in: .whitespacesAndNewlines), forHTTPHeaderField: "x-goog-api-key")
             let prompt = "Объясни решение по шагам на языке задания. Добавь способ проверки.\n" + question
-            request.httpBody = try JSONSerialization.data(withJSONObject: ["contents": [["parts": [["text": prompt]]]]])
+            let partsToSend: [[String:Any]] = [["text": prompt]] + images
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["contents": [["parts": partsToSend]]])
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let status = (response as? HTTPURLResponse)?.statusCode else { throw URLError(.badServerResponse) }
             guard status == 200 else { answer = "Gemini HTTP \(status)"; return }
