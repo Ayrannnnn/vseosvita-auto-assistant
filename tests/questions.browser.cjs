@@ -232,7 +232,8 @@ async function delayedSubmit(page) {
     console.log('Naurok external multiple hint + asynchronous enable OK');
 }
 
-(async()=>{
+module.exports = {cases};
+if (require.main === module) (async()=>{
     const browser = process.argv[2] === 'firefox' ? await firefox.launch() : await chromium.launch({channel:'chrome'});
     try {
         const first = await setup(browser,'vseosvita.ua');
