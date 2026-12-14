@@ -1707,7 +1707,8 @@
 
     function captureVse() {
         const visible = selector => [...document.querySelectorAll(selector)].filter(visibleVse);
-        const titles = visible('.v-test-questions-title, .v-test-question, .c-test-question, .test-question, .b-test__question');
+        const preciseTitles = visible('.v-test-questions-title');
+        const titles = preciseTitles.length ? preciseTitles : visible('.v-test-question, .c-test-question, .test-question, .b-test__question');
         const title = titles.find(el => el.closest('.active, [aria-current="true"]'))
             || titles.find(el => el.getBoundingClientRect().bottom > 0 && el.getBoundingClientRect().top < innerHeight) || titles[0];
         const container = title?.closest('[data-quest_type], [data-quest-type]')
@@ -1715,7 +1716,7 @@
             || visible('[data-quest_type], [data-quest-type], .v-test-go, .question-item, form.test-form')[0]
             || title?.closest('form, main, section');
         if (!container) return null;
-        const root = title?.closest('.question-block_body') || container.querySelector('.question-block_body') || container;
+        const root = title?.closest('.question-block_body, .v-test-question') || container.querySelector('.question-block_body') || container;
         const all = selector => [...root.querySelectorAll(selector)].filter(visibleVse);
         const label = el => el?.labels?.[0] || el?.closest('.v-test-questions-radio-block, label');
         const choices = [...root.querySelectorAll('input[type=radio],input[type=checkbox]')]

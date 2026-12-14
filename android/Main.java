@@ -299,7 +299,7 @@ public class Main extends Activity {
             call("answer",raw,fill,r->{
                 answer=r.optString("display");
                 show((cached?"Кэш · ":"")+answer,GREEN);
-                if(!demo&&!cached&&prefs.getBoolean("remember",true)){
+                if(!demo&&!cached&&!r.optBoolean("unverified")&&prefs.getBoolean("remember",true)){
                     try{
                         cache.put(q.getString("signature"),raw);
                         while(cache.length()>300)cache.remove(cache.keys().next());
@@ -369,6 +369,10 @@ public class Main extends Activity {
         for(int i=0;i<imgs.length();i++)parts.put(imgs.get(i));
         JSONObject config=new JSONObject().put("temperature",0.1).put("maxOutputTokens",prefs.getBoolean("deep",false)?8192:4096);
         if(q.optBoolean("json"))config.put("responseMimeType","application/json");
+        if(q.optBoolean("singleChoice")) {
+            config.put("responseSchema",new JSONObject().put("type","ARRAY")
+                .put("items",new JSONObject().put("type","INTEGER")).put("minItems",1).put("maxItems",1));
+        }
         JSONObject data=new JSONObject().put("contents",new JSONArray().put(new JSONObject().put("parts",parts))).put("generationConfig",config);
         ApiError error=new ApiError("Ответ Gemini пуст");
         for(String model:names.subList(0,Math.min(names.size(),4))){
@@ -417,7 +421,7 @@ public class Main extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);
         LinearLayout l=box(false);pad(l,20,24);scroll.addView(l);
         line(l,text("Настройки",27,WHITE,true),0);
-        line(l,text("NOTA   /   ANDROID   10.9.0",12,GREEN,true),5);
+        line(l,text("NOTA   /   ANDROID   10.9.3",12,GREEN,true),5);
         EditText input=edit("Ключ Gemini API");
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);input.setText(key);
         input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);line(l,input,18);

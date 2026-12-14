@@ -41,6 +41,41 @@ async function main(){
             assert.deepEqual(await page.evaluate(()=>events),expected);
             console.log(type,'OK');
         }
+        const decimalChoices = await page.evaluate(async () => {
+            document.querySelector('main').innerHTML = '<div class="question-item" data-quest_type="1"><div class="v-test-questions-title">Розв’яжіть рівняння</div>'
+                + ['1,5','2,5','4','2,5 і 4'].map(label => '<label><input name="answer" type="radio">' + label + '</label>').join('') + '</div>';
+            async function run(action, raw) {
+                const id = notaMobile.start(action,raw,true);
+                while (!notaMobile.poll(id)) await new Promise(resolve => setTimeout(resolve,20));
+                return notaMobile.poll(id);
+            }
+            await run('read','');
+            const result = await run('answer','{"answer":2.5}');
+            const invalid = await run('answer','1,8');
+            return [result.display,result.applied,!!invalid.unverified,document.querySelector(':checked').parentElement.textContent];
+        });
+        assert.deepEqual(decimalChoices,['2,5',true,true,'2,5']);
+        console.log('Decimal option text and invalid answer OK');
+        await page.evaluate(() => {
+            document.querySelector('main').innerHTML = '<div class="v-test-go"><span class="v-numbertest-num">1 / 20</span><div class="v-test-timer-new"><svg><text>39:57</text></svg></div><div class="v-test-question"><div class="v-test-questions-title">Розв’яжіть рівняння</div><label><input type="radio" name="q">1,5</label><label><input type="radio" name="q">2,5</label></div></div>';
+        });
+        await run('read');
+        await page.evaluate(() => {
+            document.querySelector('svg text').textContent='39:40';
+            const question=document.querySelector('.v-test-question');
+            question.replaceWith(question.cloneNode(true));
+        });
+        assert.ok((await run('answer',[2])).applied);
+        assert.equal(await page.locator('input:checked').count(),1);
+        await page.locator('.v-numbertest-num').evaluate(el=>el.textContent='2 / 20');
+        const stale = await page.evaluate(async () => {
+            const id=notaMobile.start('answer','[1]',true);
+            await new Promise(resolve=>setTimeout(resolve,100));
+            return notaMobile.poll(id);
+        });
+        assert.match(stale.error,/Вопрос изменился/);
+        assert.equal(await page.locator('input').nth(1).isChecked(),true);
+        console.log('Live-style timer, DOM replacement and real navigation OK');
         await load('naurok.com.ua');
         await page.evaluate(()=>{
             const group=n=>'<div class="tb-question-text">Question '+n+'</div><div class="tb-answers is-multiple"><button class="tb-answer">A</button><button class="tb-answer">B</button></div>';

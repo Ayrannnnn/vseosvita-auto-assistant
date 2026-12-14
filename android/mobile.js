@@ -1,13 +1,40 @@
 // No Java bridge: the activity polls for a single result. No API key in the page.
 let question, result, generation = 0;
-const current = () => {
-    const q = captureQuestionData();
-    return q && question && q.signature === question.signature && q.plan?.root === question.plan?.root;
-};
+function decodeMobileAnswer(raw, plan) {
+    try {
+        return decodePlan(raw, plan);
+    } catch (error) {
+        if (!['single', 'multiple', 'boolean'].includes(plan.type)) throw error;
+        let value = raw.trim();
+        try { value = JSON.parse(value); } catch {}
+        if (value && !Array.isArray(value) && typeof value === 'object') value = value.answer ?? value.answers;
+        const options = Array.isArray(value) ? value : [value];
+        const normalize = text => String(text).trim().replace(/^(?:відповідь|ответ|answer)\s*:\s*/i, '')
+            .replace(/(\d)[,.](?=\d)/g, '$1.').replace(/\s+/g, ' ').toLowerCase();
+        const indices = options.map(option => {
+            if (typeof option === 'number' && Number.isInteger(option)) return option;
+            const matches = plan.labels.map((label, i) => normalize(label) === normalize(option) ? i + 1 : 0).filter(Boolean);
+            return matches.length === 1 ? matches[0] : 0;
+        });
+        return decodePlan(JSON.stringify(indices), plan);
+    }
+}
+function questionPosition() {
+    return document.querySelector('.v-numbertest-num')?.textContent.trim() || '';
+}
+function readCurrentQuestion() {
+    if (question?.plan) return isNaurokHost() ? captureNaurokGroups() : captureVse();
+    return captureQuestionData();
+}
+function sameQuestion(candidate) {
+    return !!candidate && !!question && candidate.signature === question.signature
+        && question.position === questionPosition();
+}
 async function prepare() {
     const q = captureQuestionData();
     question = q;
     if (!q) return {error:'Откройте вопрос или выделите его текст'};
+    q.position = questionPosition();
     const images = [];
     for (const url of q.imageUrls.slice(0,6)) {
         try {
@@ -17,17 +44,25 @@ async function prepare() {
     }
     return {signature:q.signature, text:q.formattedBody, images, missing:q.imageUrls.length-images.length,
         rule:q.rule || ({single:'Лише літера правильної відповіді.',multiple:'Літери через кому.',matching:'Пари 1-А, 2-Б.',ordering:'Літери за порядком через кому.'})[q.qType] || 'Дай стислу відповідь.',
-        json:!!q.plan, preview:!!q.plan?.preview};
+        json:!!q.plan, singleChoice:['single','boolean'].includes(q.plan?.type), preview:!!q.plan?.preview};
 }
 async function answer(raw,fill) {
-    if (!current()) return {error:'Вопрос изменился. Повторите запрос.'};
+    const latest = readCurrentQuestion();
+    if (!sameQuestion(latest)) return {error:'Вопрос изменился. Повторите запрос.'};
+    latest.position = question.position;
+    question = latest;
     const q = question;
-    const decoded=q.plan ? decodePlan(raw,q.plan) : null;
+    let decoded;
+    try { decoded = q.plan ? decodeMobileAnswer(raw, q.plan) : null; }
+    catch { return {display:'Проверьте ответ вручную\n' + String(raw).trim().slice(0, 2000),
+        applied:false, unverified:true}; }
     const display=decoded?.display || formatChoiceAnswer(sanitizeAnswer(raw),q);
     let applied=false;
-    if(fill && !q.plan?.preview && q.qType!=='auto') {
-        applied=decoded ? await applyPlan(q.plan,decoded.values) : await applyAutoAnswer(parseAnswer(raw,q.qType));
-    }
+    try {
+        if(fill && !q.plan?.preview && q.qType!=='auto') {
+            applied=decoded ? await applyPlan(q.plan,decoded.values) : await applyAutoAnswer(parseAnswer(raw,q.qType));
+        }
+    } catch { return {display:display + '\nВыберите вариант вручную.', applied:false}; }
     return {display,applied:!!applied};
 }
 window.notaMobile = {
@@ -39,10 +74,13 @@ window.notaMobile = {
             if(action==='answer') return answer(raw,fill);
             if(action==='next') return {sent:await advanceWhenReady()};
             if(action==='submit') {
-                const ready=()=>current() && (!question.plan || question.plan.confirmed?.());
+                const ready=()=>sameQuestion(readCurrentQuestion()) && (!question.plan || question.plan.confirmed?.());
                 return {sent:!!ready() && await advanceWhenReady(ready)};
             }
-            if(action==='changed') return {changed:!!captureQuestionData() && !current()};
+            if(action==='changed') {
+                const latest = readCurrentQuestion();
+                return {changed:!!latest?.signature && !sameQuestion(latest)};
+            }
         }).then(r=>{if(id===generation) result=r},()=>{if(id===generation)result={error:'Проверьте формат задания или повторите запрос'}});
         return id;
     },

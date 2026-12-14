@@ -33,9 +33,9 @@ try {
   if (!(Test-Path $ks)){
     Invoke-CheckedTool keytool @('-genkeypair','-alias','nota','-keystore',$ks,'-storetype','PKCS12','-storepass:env','NOTA_SIGN','-keypass:env','NOTA_SIGN','-keyalg','RSA','-keysize','3072','-validity','10000','-dname','CN=Nota Android')
   }
-  Invoke-CheckedTool java @('-jar',"$bt/lib/apksigner.jar",'sign','--ks',$ks,'--ks-pass','env:NOTA_SIGN','--out','Nota-10.9.0.apk','build/aligned.apk')
+  Invoke-CheckedTool java @('-jar',"$bt/lib/apksigner.jar",'sign','--ks',$ks,'--ks-pass','env:NOTA_SIGN','--out','Nota-10.9.3.apk','build/aligned.apk')
 } finally {Remove-Item Env:NOTA_SIGN}
-Invoke-CheckedTool java @('-jar',"$bt/lib/apksigner.jar",'verify','--verbose','Nota-10.9.0.apk')
+Invoke-CheckedTool java @('-jar',"$bt/lib/apksigner.jar",'verify','--verbose','Nota-10.9.3.apk')
 } finally {
   $env:Path=$originalPath
   Pop-Location

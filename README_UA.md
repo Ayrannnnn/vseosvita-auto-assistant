@@ -1,8 +1,10 @@
-# Nota 10.9.0
+# Nota · Android 10.9.3 · Tampermonkey 10.9.0
 
 Помічник для тренувальних тестів на Всеосвіті й На Урок. На телефоні Nota відкриває завдання у вбудованому браузері. На комп’ютері працює через Tampermonkey.
 
-**[Завантажити APK для Android](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/download/android-10.9.0/Nota-10.9.0.apk)** · [Встановити на комп’ютер](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/v10.9.0/gemini-quiz-assistant.user.js) · [Русский](README.md) · [Усі випуски](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases)
+**[Завантажити APK для Android](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/download/android-10.9.3/Nota-10.9.3.apk)** · [Встановити на комп’ютер](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/v10.9.0/gemini-quiz-assistant.user.js) · [Русский](README.md) · [Усі випуски](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases)
+
+**Android 10.9.3** · Таймер і повторне відображення варіантів більше не мають викликати хибне повідомлення про зміну питання. Якщо номер або текст змінився, Nota скасовує підстановку. Поліпшено обробку відповідей Gemini з десятковою комою. Якщо варіант не вдалося визначити, Nota показує відповідь для ручної перевірки без автоматичного надсилання.
 
 <p align="center">
 <img src="android/screenshots/home.png" width="30%" alt="Головний екран">
@@ -14,7 +16,7 @@
 
 Перша тестова збірка для **Android 8.0 і новіших версій**. Потрібен актуальний Android System WebView. Розширення й дозвіл на показ поверх інших застосунків не потрібні.
 
-1. Завантажте **Nota-10.9.0.apk** за посиланням угорі й відкрийте файл у завантаженнях.
+1. Завантажте **Nota-10.9.3.apk** за посиланням угорі й відкрийте файл у завантаженнях.
 2. Якщо Android запитає дозвіл, дозвольте встановлення з вибраного браузера або файлового менеджера. Поверніться до інсталятора й натисніть **Встановити**. Після встановлення дозвіл можна вимкнути.
 3. Відкрийте **Пробный тест**. Три завдання з готовими відповідями працюють без мережі й ключа.
 4. Для онлайн-завдань отримайте [ключ Gemini](https://aistudio.google.com/app/apikey), вставте його в **Настройки** й натисніть **Сохранить и закрыть**. Виберіть платформу або вставте посилання на тест.
@@ -23,7 +25,7 @@
 
 > На емуляторі Android 14 перевірено встановлення, відкриття обох платформ і локальне тренування. Фізичний телефон, запити зі справжнім ключем Gemini й оцінювання на сайтах ще не перевіряли.
 
-[Інструкція, знімки браузера й SHA-256](android/README.md) · [Випуск Android](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/tag/android-10.9.0)
+[Інструкція, знімки браузера й SHA-256](android/README.md) · [Випуск Android](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/tag/android-10.9.3)
 
 ## Формати завдань
 
