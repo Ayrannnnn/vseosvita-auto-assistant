@@ -2,11 +2,13 @@
 
 Помічник для тренувальних тестів на Всеосвіті й На Урок. Працює через Tampermonkey та Google Gemini.
 
-**[Встановити Nota 10.8.1](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js)** · [Реліз](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/tag/v10.8.1) · [Русский](README.md) · [Історія змін](CHANGELOG.md)
+**[Встановити Nota 10.8.2](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js)** · [Реліз](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/tag/v10.8.2) · [Русский](README.md) · [Історія змін](CHANGELOG.md)
 
 ![Панель Nota й налаштування Gemini](nota-next.png)
 
-## Що нового у 10.8.1
+## Що нового у 10.8.2
+
+Для українського, російського й англійського інтерфейсів Tampermonkey додано назву Nota. Дизайн панелі такий самий, як у 10.8.1.
 
 Під час пошуку відповіді панель показує бузкову хвилю. Готову відповідь виділено лаймовим кольором, а помилку — персиковим. Для довгого тексту візерунок стає світлішим.
 
@@ -14,7 +16,7 @@
 
 ![Коротка й довга відповіді, компактна панель](nota-states.png)
 
-> **Оновлення з 10.8.0.** Підтвердьте оновлення в Tampermonkey й перезавантажте вкладку до початку тесту. У списку скриптів залишилася попередня назва для сумісності. Видаляти скрипт не потрібно.
+> **Оновлення з 10.8.1.** Підтверджуйте лише оновлення до 10.8.2. Якщо Tampermonkey пропонує перевстановлення зі скиданням налаштувань, натисніть «Скасувати».
 
 ## Перший запуск
 

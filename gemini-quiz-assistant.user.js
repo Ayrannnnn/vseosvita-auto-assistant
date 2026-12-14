@@ -1,7 +1,10 @@
 // ==UserScript==
 // @name         Vseosvita + Naurok.ua AI Assistant Pro Luxe
+// @name:ru      Nota — Всеосвіта и На Урок
+// @name:uk      Nota — Всеосвіта й На Урок
+// @name:en      Nota — Vseosvita & Naurok
 // @namespace    https://vseosvita.ua/
-// @version      10.8.1
+// @version      10.8.2
 // @description  Nota — помощник для тренировочных тестов на Всеосвіті и На Урок с Google Gemini.
 // @author       Antigravity
 // @updateURL    https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js
@@ -1092,7 +1095,7 @@
         modal.setAttribute('role', 'dialog');
         modal.setAttribute('aria-label', 'Настройки Nota');
         modal.innerHTML = `
-            <header>${notaMark}<strong>Настройки</strong><small>Nota 10.8.1</small>
+            <header>${notaMark}<strong>Настройки</strong><small>Nota 10.8.2</small>
                 ${iconButton('modal-close-btn', 'Закрыть', 'M6 6l12 12M18 6 6 18')}
             </header>
             <nav>
@@ -2845,7 +2848,7 @@ ${q}`;
                                 setTimeout(() => doRequest(modelIndex, retryAttempt), 2000);
                                 return;
                             }
-                            console.warn(`[Quiz Assistant v10.8.1] Model ${currentModel} returned ${res.status}, failover...`);
+                            console.warn(`[Quiz Assistant v10.8.2] Model ${currentModel} returned ${res.status}, failover...`);
                             doRequest(modelIndex + 1, 0);
                         }
                     },
