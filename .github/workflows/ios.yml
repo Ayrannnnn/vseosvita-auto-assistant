@@ -1,0 +1,27 @@
+name: Nota iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, codex/ios]
+    paths: ['ios/**', 'android/mobile.js', 'android/bundle.cjs', 'gemini-quiz-assistant.user.js', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+      - run: bash ios/build.sh
+      - run: bash ios/simulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Nota-simulator
+          path: ios/build/results/
+          retention-days: 3
