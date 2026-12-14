@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Nota",
+  "version": "1.0.0",
+  "description": "Разбор тренировочных заданий Всеосвіти и На Урок",
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "host_permissions": [
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.vseosvita.ua/*",
+        "https://*.naurok.ua/*",
+        "https://*.naurok.com.ua/*"
+      ],
+      "js": [
+        "reader.js",
+        "content.js"
+      ]
+    }
+  ]
+}
