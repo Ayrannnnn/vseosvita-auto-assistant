@@ -41,6 +41,17 @@ async function run(browser, mode) {
             assert.ok(!await visible('hud-full-body'));
             await click('mini-out');
             assert.ok(await visible('hud-full-body'));
+            await click('active-count');
+            assert.ok(!await visible('opt-click'));
+            assert.ok(await visible('go-btn'));
+            await click('active-count');
+            assert.ok(await visible('opt-click'));
+            const count = () => page.evaluate(() => panel.getElementById('gemini-active-count').textContent);
+            const before = await count();
+            await click('opt-click');
+            assert.notEqual(await count(), before);
+            await click('opt-click');
+            assert.equal(await count(), before);
             await click('key-btn');
             assert.ok(await visible('key-modal'), 'settings button must accept a physical click');
             await click('modal-input');

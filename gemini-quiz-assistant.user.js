@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Vseosvita + Naurok.ua AI Assistant Pro Luxe
 // @namespace    https://vseosvita.ua/
-// @version      10.8.0
+// @version      10.8.1
 // @description  Nota — помощник для тренировочных тестов на Всеосвіті и На Урок с Google Gemini.
 // @author       Antigravity
 // @updateURL    https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js
@@ -558,14 +558,14 @@
             * { box-sizing:border-box; }
             .nota {
                 --ink:#f5f5f0; --muted:#a6a8ae; --line:#37383d; --accent:#c3f580;
-                position:fixed; pointer-events:auto; color:var(--ink); background:#1c1d21;
-                border:1px solid #414248; border-radius:20px; padding:16px;
+                position:fixed; pointer-events:auto; color:var(--ink); background:linear-gradient(145deg,#25262c,#191a1e 52%);
+                border:1px solid #45464f; border-radius:24px; padding:16px;
                 font: 14px/1.45 "Segoe UI",system-ui,sans-serif; text-align:left;
                 box-shadow:0 16px 44px #11131c33,0 3px 9px #11131c1c;
                 max-height:calc(100dvh - 24px); overflow:auto; overscroll-behavior:contain;
                 scrollbar-width:thin; scrollbar-color:#53555b transparent;
             }
-            #gemini-direct-hud { width:min(352px,calc(100vw - 24px)); z-index:1; }
+            #gemini-direct-hud { width:min(372px,calc(100vw - 24px)); z-index:1; }
             .row, .nota header, .nota label { display:flex; align-items:center; gap:8px; }
             .nota header { margin-bottom:16px; }
             .nota strong { font-size:19px; letter-spacing:-.6px; }
@@ -585,24 +585,64 @@
             .icon svg { width:18px; height:18px; }
             .nota button.primary { background:var(--accent); color:#1b2712; }
             .nota button.primary:hover { background:#d4ffa0; }
-            .answer { background:#282a2f; padding:10px 12px 14px 16px; border-radius:13px; }
-            .caption { color:var(--muted); font-size:11px; font-weight:650; letter-spacing:1.2px; }
-            .gemini-status-led { background:#c3f580; width:7px; height:7px; border-radius:50%; flex:none; }
-            #gemini-model-badge { margin-right:auto; font-size:11px; letter-spacing:0; font-weight:400; }
-            #gemini-out { display:block; background:none; padding:0; border:none; width:100%; text-align:left;
-                font-size:19px; line-height:1.35; letter-spacing:-.35px; margin-top:4px; overflow-wrap:anywhere;
+            .answer { position:relative; isolation:isolate; overflow:hidden; background:linear-gradient(110deg,#d7ffac,#bcf584 64%,#a3e96c);
+                color:#192812; padding:12px 16px 17px; border-radius:17px; min-height:106px;
+                box-shadow:inset 0 1px 0 #fff8; }
+            .contours { position:absolute; pointer-events:none; right:0; bottom:0; width:195px; height:108px;
+                color:#376632; opacity:.56; z-index:-1; mask-image:linear-gradient(90deg,transparent,#000 78%); }
+            .answer.long .contours { opacity:.1; }
+            .answer[data-phase=error] { background:linear-gradient(120deg,#ffdbca,#ffbda7); color:#461c17; }
+            .answer[data-phase=busy] { background:linear-gradient(120deg,#e2d8ff,#c5b2ff); color:#251940; }
+            @media(prefers-reduced-motion:no-preference) {
+                .answer[data-phase=busy] .contours { animation:drift 2s ease-in-out alternate infinite; }
+                @keyframes drift { to { transform:scale(1.3) translateX(-7%); } }
+                .nota button, .nota input[type=checkbox] { transition:background-color .15s, color .15s; }
+            }
+            .caption { font-size:10px; font-weight:750; letter-spacing:1.35px; gap:7px; }
+            .gemini-status-led { background:currentColor; width:7px; height:7px; border-radius:50%; flex:none; }
+            .caption .gemini-status-led { box-shadow:0 0 0 3px #1c291515; }
+            #gemini-model-badge { margin-right:auto; font-size:11px; letter-spacing:0; font-weight:500; }
+            .caption button.icon { color:inherit; background:#ffffff65; width:29px; height:29px; border-radius:50%; }
+            .caption button.icon:hover { background:#ffffffbc; }
+            .caption svg { width:16px; height:16px; }
+            #gemini-out { display:block; background:none; color:inherit; padding:0; border:none; width:100%; text-align:left;
+                font-size:24px; font-weight:650; line-height:1.28; letter-spacing:-.75px; margin-top:13px; overflow-wrap:anywhere;
                 max-height:30vh; overflow:auto; white-space:pre-wrap; user-select:text; }
-            .nota label { justify-content:space-between; min-height:35px; cursor:pointer; }
-            .nota input[type=checkbox] { appearance:none; width:32px; height:18px; flex:none; border-radius:16px;
-                padding:3px; background:#4b4c53; cursor:pointer; }
-            .nota input[type=checkbox]:before { content:""; display:block; width:12px; height:12px;
+            .answer.long #gemini-out { font-size:17px; letter-spacing:-.2px; line-height:1.42; }
+            .answer :focus-visible { outline-color:#213c11; }
+            .nota label { justify-content:space-between; min-height:38px; cursor:pointer; }
+            .nota input[type=checkbox] { appearance:none; width:33px; height:19px; flex:none; border-radius:16px;
+                padding:3px; background:#4b4c53; cursor:pointer; box-shadow:inset 0 1px 2px #0002; }
+            .nota input[type=checkbox]:before { content:""; display:block; width:13px; height:13px;
                 border-radius:50%; background:#eee; transition:transform .15s; }
             .nota input:checked { background:var(--accent); }
             .nota input:checked:before { transform:translateX(14px); background:#243118; }
-            .options { margin:10px 2px 14px; }
-            .options label:last-child { margin-top:7px; padding-top:9px; border-top:1px solid var(--line); font-weight:600; }
+            .options { margin:12px 0; }
+            .options label { padding:0 6px; border-radius:10px; gap:11px; }
+            .options label:hover { background:#ffffff08; }
+            .options input { margin-left:auto; }
+            .glyph { width:18px; height:18px; color:#afb2bd; flex:none; vertical-align:middle; }
+            .options > label:last-child { margin-top:7px; padding:12px; background:#2b2a35; color:#eeeaff; font-weight:600; }
+            .options > label:last-child .glyph { color:#c5acff; }
+            .options > label:last-child:has(:checked) { background:#393049; }
+            .options > label:last-child input:checked { background:#cbb5ff; }
+            .options > label:last-child small { display:block; font-weight:400; font-size:11.5px; color:#bdb8cc; }
             .actions button { flex:1; padding:11px 4px; white-space:nowrap; }
-            .actions kbd { font:500 11px "Segoe UI",sans-serif; margin-left:5px; opacity:.78; }
+            .actions kbd { font:600 11px "Segoe UI",sans-serif; margin-left:6px; padding:2px 5px; border:1px solid #ffffff35; border-radius:5px; }
+            .primary kbd { border-color:#1727123d; }
+            .actions .glyph { margin-right:6px; color:inherit; }
+            .actions .primary { flex:1.22; }
+            #gemini-hud-mini-body .mark { width:21px; height:21px; margin-left:5px; }
+            #gemini-mini-status-led { color:var(--accent); }
+            .grip { width:28px; height:11px; margin-right:auto; background:radial-gradient(circle,#65666d 1px,transparent 1.3px) 0 0/6px 6px; }
+            .nota details { margin-bottom:8px; }
+            .nota details:not([open]) > label { display:none; }
+            .nota summary:hover { color:var(--ink); }
+            .nota summary { display:flex; list-style:none; align-items:center; padding:2px 6px; font-size:12px; color:#bfc0c7; font-weight:600; cursor:pointer; }
+            .nota summary:after { content:""; width:6px; height:6px; transform:rotate(45deg); border:solid currentColor; border-width:0 1.5px 1.5px 0; margin:0 3px 3px 10px; }
+            .nota details[open] summary:after { transform:rotate(225deg); margin-top:6px; }
+            .nota summary span { margin-left:auto; font-weight:400; color:#a3a5ae; }
+            .nota details[open] summary { margin-bottom:6px; }
             #gemini-stop-btn { display:none; background:#ffaba6; color:#471416; }
             #gemini-hud-mini-body { display:none; }
             #gemini-direct-hud.small { padding:8px 10px; border-radius:15px; }
@@ -612,12 +652,13 @@
             #gemini-mini-go-btn { padding:6px 12px; }
             #gemini-key-modal { top:50%; left:50%; transform:translate(-50%,-50%); width:min(444px,calc(100vw - 24px)); padding:20px; z-index:2; box-shadow:0 0 0 100vmax #14151c55,0 18px 60px #0004; }
             .nota small { color:var(--muted); font-size:12px; margin-right:auto; }
-            .nota nav { display:flex; border-bottom:1px solid var(--line); }
-            .nota nav button { flex:1; background:none; border-radius:0; padding:9px 0; font-size:13px; color:var(--muted); }
-            .nota nav .active { color:var(--accent); border-bottom:2px solid; }
+            .nota nav .glyph { display:block; margin:0 auto 5px; color:inherit; }
+            .nota nav { display:flex; padding:4px; border-radius:13px; background:#121316; gap:3px; }
+            .nota nav button { flex:1; background:none; border-radius:10px; padding:9px 0; font-size:13px; color:var(--muted); }
+            .nota nav .active { color:var(--accent); background:#303235; box-shadow:0 1px 4px #0003; }
             .gemini-modal-tab-content { min-height:208px; padding:18px 0; }
             .nota p { color:var(--muted); font-size:13px; margin:8px 0 16px; }
-            .nota select,.nota input[type=password],.nota input[type=text] { width:100%; background:#121317; border-color:var(--line); font-weight:400; }
+            .nota select,.nota input[type=password],.nota input[type=text] { width:100%; background:#131417; border-color:var(--line); font-weight:400; }
             .nota select { margin:7px 0 12px; }
             .nota input[type=password],.nota input[type=text] { cursor:text; }
             .nota a { color:var(--accent); font-size:13px; }
@@ -625,7 +666,7 @@
             #gemini-modal-clear-cache { color:#ffaba6; }
             .nota footer { border-top:1px solid var(--line); padding-top:16px; }
             .nota footer .primary { flex:1; }
-            @media(max-width:340px) { .nota kbd { display:none; } #gemini-key-modal { padding:12px; } }
+            @media(max-width:390px) { .nota kbd, .grip, .nota nav .glyph { display:none; } #gemini-key-modal { padding:12px; } }
         `;
             layer.appendChild(shadowStyle);
         }
@@ -661,8 +702,37 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></button>`;
     }
 
+    const symbols = {
+        'opt-click': 'M4 3l16 9-7 1 4 6-3 2-4-6-4 5z',
+        'opt-advance': 'M5 5l7 7-7 7m9-14 7 7-7 7',
+        'opt-smart-delay': 'M9 2h6m-3 4a8 8 0 1 0 .01 0M12 9v5l3-2M18 7l2-2',
+        'opt-stealth': 'M12 3 4 6v6q0 5 8 9 8-4 8-9V6Z M9 12l2 2 4-5',
+        'opt-autopilot': 'M12 2q1 9 10 10-9 1-10 10Q11 13 2 12q9-1 10-10ZM4 2v4M2 4h4',
+        api: 'M14 14a6 6 0 1 0-4-4l-7 7v4h4v-3h3v-3zM15 8h.1',
+        cache: 'M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
+        next: 'M4 12h15m-6-6 6 6-6 6',
+        solve: 'M14 2 4 14h7l-1 8 10-12h-7Z'
+    };
+
+    function glyph(name) {
+        if (!symbols[name]) return '';
+        return `<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${symbols[name]}"/></svg>`;
+    }
+
+    function contours() {
+        const lines = Array.from({ length: 27 }, (_, i) =>
+            `<path d="M-5 ${94+i}C58 ${125-i*3.9} 88 ${8+i*4.5} 135 ${52+i*2.2}S177 ${-24+i*3.6} 215 ${10+i*3.4}"/>`);
+        return `<svg class="contours" viewBox="0 0 195 108" fill="none" stroke="currentColor" stroke-width=".8" aria-hidden="true">${lines.join('')}</svg>`;
+    }
+
     function optionRow(id, label, enabled) {
-        return `<label>${label}<input type="checkbox" id="gemini-${id}" ${enabled ? 'checked' : ''}></label>`;
+        return `<label>${glyph(id)}<span>${label}</span><input type="checkbox" id="gemini-${id}" ${enabled ? 'checked' : ''}></label>`;
+    }
+
+    function updateOptionCount() {
+        const options = hud.querySelector('details');
+        hud.querySelector('#gemini-active-count').textContent =
+            options.querySelectorAll('input:checked').length + ' из ' + options.querySelectorAll('input').length;
     }
 
     function applyHudModeUI() {
@@ -674,15 +744,17 @@
         const mini = uiById('gemini-mini-out');
         const message = text.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '') || text;
         if (out) {
-            out.style.color = color === '#f87171' ? '#ffaba6' : '';
+            const card = out.closest('.answer');
+            const phase = color === '#f87171' ? 'error' : message.startsWith('Поиск ответа') ? 'busy' : 'ready';
+            card.dataset.phase = phase;
+            card.classList.toggle('long', message.length > 20);
+            card.querySelector('.phase').textContent = phase === 'error' ? 'ОШИБКА' : phase === 'busy' ? 'ПОИСК' : message.startsWith('Готово') ? 'GEMINI' : 'ОТВЕТ';
             out.style.fontSize = message.length > 50 ? fontSize : '';
             out.innerText = message;
         }
         if (mini) mini.innerText = message;
-        for (const id of ['gemini-status-dot', 'gemini-mini-status-led']) {
-            const led = uiById(id);
-            if (led) led.style.background = color === '#4ade80' ? '' : color;
-        }
+        const led = uiById('gemini-mini-status-led');
+        if (led) led.style.background = color === '#4ade80' ? '' : color;
     }
 
     function ensureHUD(forceTopLayer = false) {
@@ -716,7 +788,7 @@
 
         let posStyle = 'top: 12px !important; right: 12px !important;';
         if (hudPos && typeof hudPos.left === 'number' && typeof hudPos.top === 'number') {
-            const clampedLeft = Math.max(8, Math.min(hudPos.left, Math.max(8, window.innerWidth - 360)));
+            const clampedLeft = Math.max(8, Math.min(hudPos.left, Math.max(8, window.innerWidth - 380)));
             const clampedTop = Math.max(8, Math.min(hudPos.top, Math.max(8, window.innerHeight - 60)));
             posStyle = `top: ${clampedTop}px !important; left: ${clampedLeft}px !important; right: auto !important;`;
         }
@@ -725,42 +797,51 @@
         hud.style.cssText = posStyle;
         hud.innerHTML = `
             <header id="gemini-drag-handle">
-                ${notaMark}<strong>Nota</strong>
+                ${notaMark}<strong>Nota</strong><span class="grip" aria-hidden="true"></span>
                 ${iconButton('stealth-quick-btn', 'Стелс-режим · Alt+S', 'M12 3 4 6v6q0 5 8 9 8-4 8-9V6Z M9 12l2 2 4-5')}
                 ${iconButton('key-btn', 'Настройки', 'M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0')}
                 ${iconButton('min-btn', 'Свернуть', 'M5 12h14')}
                 ${iconButton('close-btn', 'Скрыть · Alt+H', 'M6 6l12 12M18 6 6 18')}
             </header>
             <div id="gemini-hud-mini-body" class="row">
-                <span id="gemini-mini-status-led" class="gemini-status-led"></span>
+                ${notaMark}<span id="gemini-mini-status-led" class="gemini-status-led"></span>
                 <button id="gemini-mini-out" title="Развернуть">Готово к работе</button>
                 <button id="gemini-mini-go-btn" class="primary">Решить</button>
                 ${iconButton('mini-expand-btn', 'Развернуть', 'M4 10V4h6m4 16h6v-6M4 4l6 6m10 10-6-6')}
             </div>
             <div id="gemini-hud-full-body">
                 <div class="answer">
+                    ${contours()}
                     <div class="row caption">
-                        <span id="gemini-status-dot" class="gemini-status-led"></span> ОТВЕТ
+                        <span id="gemini-status-dot" class="gemini-status-led"></span><span class="phase">GEMINI</span>
                         <span id="gemini-model-badge"></span>
                         ${iconButton('reask-btn', 'Запросить заново · Alt+Shift+Q', 'M20 10a8 8 0 1 0-1 7M20 4v6h-6')}
                     </div>
                     <button id="gemini-out" aria-live="polite" title="Скопировать ответ или пропустить паузу">Готово к работе</button>
                 </div>
                 <div class="options">
-                    ${optionRow('opt-click', 'Выбирать ответ', autoClickOption)}
-                    ${optionRow('opt-advance', 'Переходить дальше', autoAdvanceNext)}
-                    ${optionRow('opt-smart-delay', 'Умная пауза', smartDelayEnabled)}
-                    ${optionRow('opt-stealth', 'Стелс-режим', stealthShieldEnabled)}
-                    ${optionRow('opt-autopilot', 'Автопилот', autopilotEnabled)}
+                    <details open>
+                        <summary>Параметры <span id="gemini-active-count"></span></summary>
+                        ${optionRow('opt-click', 'Выбирать ответ', autoClickOption)}
+                        ${optionRow('opt-advance', 'Переходить дальше', autoAdvanceNext)}
+                        ${optionRow('opt-smart-delay', 'Умная пауза', smartDelayEnabled)}
+                        ${optionRow('opt-stealth', 'Стелс-режим', stealthShieldEnabled)}
+                    </details>
+                    ${optionRow('opt-autopilot', 'Автопилот<small>Решать вопросы по очереди</small>', autopilotEnabled)}
                 </div>
                 <div class="row actions">
-                    <button id="gemini-go-btn" class="primary">Решить <kbd>Alt Q</kbd></button>
+                    <button id="gemini-go-btn" class="primary">${glyph("solve")}Решить <kbd>Alt Q</kbd></button>
                     <button id="gemini-stop-btn">Стоп <kbd>Esc</kbd></button>
-                    <button id="gemini-next-btn">Далее <kbd>Alt W</kbd></button>
+                    <button id="gemini-next-btn">${glyph("next")}Далее <kbd>Alt W</kbd></button>
                 </div>
             </div>
         `;
 
+        const options = hud.querySelector('details');
+        options.open = _getValue('NOTA_OPTIONS_OPEN', true);
+        options.ontoggle = () => _setValue('NOTA_OPTIONS_OPEN', options.open);
+        options.addEventListener('change', updateOptionCount);
+        updateOptionCount();
         target.appendChild(hud);
         applyHudModeUI();
 
@@ -847,6 +928,7 @@
                 _setValue("STEALTH_SHIELD_ENABLED", stealthShieldEnabled);
                 const chk = hud.querySelector('#gemini-opt-stealth');
                 if (chk) chk.checked = stealthShieldEnabled;
+                updateOptionCount();
                 if (stealthShieldEnabled) {
                     initAntiCheatShield();
                     stealthQuickBtn.style.color = '#38bdf8';
@@ -1010,14 +1092,14 @@
         modal.setAttribute('role', 'dialog');
         modal.setAttribute('aria-label', 'Настройки Nota');
         modal.innerHTML = `
-            <header>${notaMark}<strong>Настройки</strong><small>Nota 10.8.0</small>
+            <header>${notaMark}<strong>Настройки</strong><small>Nota 10.8.1</small>
                 ${iconButton('modal-close-btn', 'Закрыть', 'M6 6l12 12M18 6 6 18')}
             </header>
             <nav>
-                <button class="gemini-modal-tab-btn active" data-tab="tab-api">Gemini</button>
-                <button class="gemini-modal-tab-btn" data-tab="tab-logic">Решение</button>
-                <button class="gemini-modal-tab-btn" data-tab="tab-stealth">Стелс</button>
-                <button class="gemini-modal-tab-btn" data-tab="tab-cache">Кэш</button>
+                <button class="gemini-modal-tab-btn active" data-tab="tab-api">${glyph('api')}Gemini</button>
+                <button class="gemini-modal-tab-btn" data-tab="tab-logic">${glyph('opt-smart-delay')}Решение</button>
+                <button class="gemini-modal-tab-btn" data-tab="tab-stealth">${glyph('opt-stealth')}Стелс</button>
+                <button class="gemini-modal-tab-btn" data-tab="tab-cache">${glyph('cache')}Кэш</button>
             </nav>
             <div id="tab-api" class="gemini-modal-tab-content">
                 <label for="gemini-modal-input">Ключ API</label>
@@ -1138,6 +1220,7 @@
             stealthChk.onchange = () => {
                 stealthShieldEnabled = stealthChk.checked;
                 uiById('gemini-opt-stealth').checked = stealthShieldEnabled;
+                updateOptionCount();
                 _setValue("STEALTH_SHIELD_ENABLED", stealthShieldEnabled);
                 if (stealthShieldEnabled) initAntiCheatShield();
             };
@@ -2762,7 +2845,7 @@ ${q}`;
                                 setTimeout(() => doRequest(modelIndex, retryAttempt), 2000);
                                 return;
                             }
-                            console.warn(`[Quiz Assistant v10.8.0] Model ${currentModel} returned ${res.status}, failover...`);
+                            console.warn(`[Quiz Assistant v10.8.1] Model ${currentModel} returned ${res.status}, failover...`);
                             doRequest(modelIndex + 1, 0);
                         }
                     },
@@ -3018,6 +3101,8 @@ ${q}`;
             if (stealthShieldEnabled) initAntiCheatShield();
             hudHiddenByUser = !hudHiddenByUser;
             ensureHUD();
+            hud.querySelector('#gemini-opt-stealth').checked = stealthShieldEnabled;
+            updateOptionCount();
             const cur = uiById('gemini-direct-hud');
             if (cur) cur.style.display = hudHiddenByUser ? 'none' : 'block';
             showToast(hudHiddenByUser ? '🛡️ Стелс-режим: панель скрыта' : 'Панель восстановлена', 'info');
