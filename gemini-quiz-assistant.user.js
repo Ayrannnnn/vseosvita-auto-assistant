@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Vseosvita + Naurok.ua AI Assistant Pro Luxe
 // @namespace    https://vseosvita.ua/
-// @version      10.7.3
-// @description  Премиальный AI-помощник v10.7.3 [Luxe Edition] для Всеосвіти та naurok.ua через актуальные ультрабюджетные модели Google Gemini (3.1/3.5 Flash-Lite, 3.8 Flash, 4 Hydrogen): Stealth Anti-Cheat Shield, Glassmorphism HUD 3.0 (Closed Shadow DOM), все типы вопросов и автопилот.
+// @version      10.8.0
+// @description  Nota — помощник для тренировочных тестов на Всеосвіті и На Урок с Google Gemini.
 // @author       Antigravity
 // @updateURL    https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js
 // @downloadURL  https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js
@@ -256,43 +256,22 @@
 
             const card = document.createElement('div');
             card.id = 'vseosvita-aistudio-helper';
-            card.style.cssText = `
-                position: fixed !important;
-                bottom: 24px !important;
-                right: 24px !important;
-                width: 380px !important;
-                background: rgba(13, 17, 28, 0.92) !important;
-                backdrop-filter: blur(20px) saturate(190%) !important;
-                -webkit-backdrop-filter: blur(20px) saturate(190%) !important;
-                border: 1px solid rgba(56, 189, 248, 0.45) !important;
-                border-radius: 16px !important;
-                box-shadow: 0 20px 60px rgba(0,0,0,0.85), 0 0 25px rgba(56, 189, 248, 0.2) !important;
-                z-index: 2147483647 !important;
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif !important;
-                color: #fff !important;
-                padding: 18px !important;
-                box-sizing: border-box !important;
-            `;
+            card.style.cssText = 'position:fixed;right:16px;bottom:16px;width:min(376px,calc(100vw - 32px));box-sizing:border-box;padding:20px;color:#f5f5f0;background:#1c1d21;border-radius:18px;box-shadow:0 12px 36px #0003;font:14px/1.5 Segoe UI,sans-serif;z-index:2147483647';
             card.innerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                    <div style="font-weight:800; font-size:13px; background:linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip:text; -webkit-text-fill-color:transparent; display:flex; align-items:center; gap:6px;">
-                        <span>✦</span> ВСЕОСВІТА · НА УРОК <span style="font-size:9.5px; padding:2px 5px; border-radius:9999px; background:rgba(56, 189, 248, 0.15); border:1px solid rgba(56, 189, 248, 0.3); color:#38bdf8;">v10.7.3 LUXE</span>
-                    </div>
-                    <button id="vse-studio-close" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:16px;">✕</button>
+                <style>
+                    #vseosvita-aistudio-helper button,#vseosvita-aistudio-helper input { border:0;border-radius:9px;padding:9px;background:#303136;color:white;font:inherit;cursor:pointer; }
+                    #vseosvita-aistudio-helper #vse-studio-save-btn { background:#c3f580;color:#182111;font-weight:600;width:100%;margin-top:10px; }
+                </style>
+                <button id="vse-studio-close" style="float:right" aria-label="Закрыть">✕</button>
+                <strong style="font-size:19px">Nota · Gemini</strong>
+                <p>Создайте ключ API и вставьте его в поле ниже.</p>
+                <div style="display:flex;gap:6px">
+                    <input id="vse-studio-input" type="password" placeholder="AIza…" style="min-width:0;flex:1;cursor:text">
+                    <button id="vse-studio-toggle-eye">Показать</button>
+                    <button id="vse-studio-paste">Вставить</button>
                 </div>
-                <div style="font-size:12px; color:#cbd5e1; line-height:1.45; margin-bottom:12px;">
-1. Нажмите кнопку <b>«Create API key»</b>.<br>
-2. Скопируйте ключ — помощник вставит его автоматически или укажите вручную:
-                </div>
-                <div style="display:flex; gap:6px; margin-bottom:12px;">
-                    <input id="vse-studio-input" type="password" placeholder="Вставьте ключ (AIzaSy...)" style="flex:1; background:#020617; border:1px solid #334155; border-radius:8px; padding:8px 10px; color:white; font-size:12px; font-family:monospace; outline:none;">
-                    <button id="vse-studio-toggle-eye" title="Показать/скрыть ключ" style="background:#1e293b; border:1px solid #334155; border-radius:8px; color:#cbd5e1; padding:0 10px; cursor:pointer;">👁</button>
-                    <button id="vse-studio-paste" title="Вставить из буфера" style="background:#1e293b; border:1px solid #334155; border-radius:8px; color:#cbd5e1; padding:0 10px; cursor:pointer;">📋</button>
-                </div>
-                <button id="vse-studio-save-btn" class="gemini-luxe-btn-primary" style="width:100%; padding:10px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer;">
-                    ✅ Привязать ключ к Всеосвите и На Урок
-                </button>
-                <div id="vse-studio-status" style="margin-top:10px; font-size:12px; text-align:center; min-height:16px;"></div>
+                <button id="vse-studio-save-btn">Привязать ключ</button>
+                <div id="vse-studio-status" role="status"></div>
             `;
             target.appendChild(card);
 
@@ -303,7 +282,10 @@
             const saveBtn = card.querySelector('#vse-studio-save-btn');
             const status = card.querySelector('#vse-studio-status');
 
-            eye.onclick = () => { inp.type = inp.type === 'password' ? 'text' : 'password'; };
+            eye.onclick = () => {
+                inp.type = inp.type === 'password' ? 'text' : 'password';
+                eye.textContent = inp.type === 'password' ? 'Показать' : 'Скрыть';
+            };
 
             pasteBtn.onclick = async () => {
                 try {
@@ -339,7 +321,6 @@
                 }
                 // Сразу сохраняем ключ в хранилище
                 _setValue("GEMINI_API_KEY", key);
-                apiKey = key;
 
                 status.style.color = '#38bdf8';
                 status.innerText = '⏳ Проверка ключа в Google Gemini...';
@@ -523,40 +504,15 @@
     // Всплывающие уведомления (Toast)
     function showToast(msg, type = 'info') {
         const layer = ensureUiLayer();
-        const existing = uiById('gemini-luxe-toast');
+        const existing = uiById('gemini-nota-toast');
         if (existing) existing.remove();
         const toast = document.createElement('div');
-        toast.id = 'gemini-luxe-toast';
-        const bg = type === 'success' ? 'linear-gradient(135deg, rgba(22, 101, 52, 0.95), rgba(15, 23, 42, 0.95))' :
-                   type === 'error' ? 'linear-gradient(135deg, rgba(153, 27, 27, 0.95), rgba(15, 23, 42, 0.95))' :
-                   'linear-gradient(135deg, rgba(30, 58, 138, 0.95), rgba(15, 23, 42, 0.95))';
-        const border = type === 'success' ? '#22c55e' : type === 'error' ? '#ef4444' : '#38bdf8';
-        toast.style.cssText = `
-            position: fixed !important;
-            bottom: 24px !important;
-            right: 24px !important;
-            background: ${bg} !important;
-            border: 1px solid ${border} !important;
-            border-radius: 12px !important;
-            padding: 10px 16px !important;
-            color: #fff !important;
-            font-size: 13px !important;
-            font-weight: 600 !important;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif !important;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.7), 0 0 15px ${border}44 !important;
-            z-index: 2147483647 !important;
-            pointer-events: none !important;
-            animation: geminiToastFade 2.8s forwards ease-in-out !important;
-            backdrop-filter: blur(14px) !important;
-            -webkit-backdrop-filter: blur(14px) !important;
-            display: flex !important;
-            align-items: center !important;
-            gap: 8px !important;
-        `;
-        const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️';
-        toast.innerHTML = `<span>${icon}</span> <span>${msg}</span>`;
-        (layer || document.body || document.documentElement).appendChild(toast);
-        setTimeout(() => { if (toast.parentElement) toast.remove(); }, 2800);
+        toast.id = 'gemini-nota-toast';
+        toast.style.cssText = 'position:fixed;bottom:16px;right:16px;max-width:90vw;background:#1c1d21;color:#fafafa;padding:12px 16px;border-radius:12px;font:14px Segoe UI,sans-serif;box-shadow:0 6px 22px #0003;z-index:3;pointer-events:none';
+        toast.style.borderLeft = '4px solid ' + (type === 'error' ? '#ffaba6' : '#c3f580');
+        toast.textContent = msg;
+        layer.appendChild(toast);
+        setTimeout(() => toast.remove(), 2800);
     }
 
     // Сохранение выделенного текста мышкой
@@ -592,131 +548,84 @@
         return s;
     }
 
-    // Разблокировка выделения, копирования и внедрение стилей Luxe HUD 3.0 внутрь Shadow DOM
+    // Разблокировка выделения, копирования и внедрение стилей nota HUD 3.0 внутрь Shadow DOM
     function unlockSelection(layer) {
         if (layer && !layer.getElementById('gemini-style-v10')) {
             const shadowStyle = document.createElement('style');
             shadowStyle.id = 'gemini-style-v10';
             shadowStyle.textContent = `
-            @keyframes geminiPulseReady {
-                0%, 100% { transform: scale(1); opacity: 0.95; }
-                50% { transform: scale(1.25); opacity: 1; box-shadow: 0 0 14px #22c55e; }
+            :host { color-scheme: dark; }
+            * { box-sizing:border-box; }
+            .nota {
+                --ink:#f5f5f0; --muted:#a6a8ae; --line:#37383d; --accent:#c3f580;
+                position:fixed; pointer-events:auto; color:var(--ink); background:#1c1d21;
+                border:1px solid #414248; border-radius:20px; padding:16px;
+                font: 14px/1.45 "Segoe UI",system-ui,sans-serif; text-align:left;
+                box-shadow:0 16px 44px #11131c33,0 3px 9px #11131c1c;
+                max-height:calc(100dvh - 24px); overflow:auto; overscroll-behavior:contain;
+                scrollbar-width:thin; scrollbar-color:#53555b transparent;
             }
-            @keyframes geminiPulseProc {
-                0% { transform: scale(0.9); opacity: 0.7; }
-                100% { transform: scale(1.3); opacity: 1; box-shadow: 0 0 16px #38bdf8; }
+            #gemini-direct-hud { width:min(352px,calc(100vw - 24px)); z-index:1; }
+            .row, .nota header, .nota label { display:flex; align-items:center; gap:8px; }
+            .nota header { margin-bottom:16px; }
+            .nota strong { font-size:19px; letter-spacing:-.6px; }
+            .mark { color:var(--accent); width:25px; height:25px; }
+            #gemini-drag-handle { cursor:move; user-select:none; touch-action:none; gap:4px; }
+            #gemini-drag-handle strong { margin:0 auto 0 4px; }
+            .nota button, .nota select, .nota input { font:inherit; color:inherit; margin:0; }
+            .nota button, .nota select, .nota input[type=password], .nota input[type=text] {
+                background:#303136; border:1px solid transparent; border-radius:10px; padding:9px 12px;
+                min-width:0; cursor:pointer; font-weight:600;
             }
-            @keyframes geminiToastFade {
-                0% { opacity: 0; transform: translateY(10px); }
-                12% { opacity: 1; transform: translateY(0); }
-                88% { opacity: 1; transform: translateY(0); }
-                100% { opacity: 0; transform: translateY(-8px); }
-            }
-
-* { -webkit-user-select: text !important; -moz-user-select: text !important; user-select: text !important; }
-            #gemini-direct-hud, #gemini-direct-hud *, #gemini-key-modal, #gemini-key-modal * {
-                box-sizing: border-box !important;
-                pointer-events: auto !important;
-            }
-            #gemini-direct-hud button, #gemini-key-modal button {
-                cursor: pointer !important;
-            }
-
-            /* Luxe Switches */
-            .gemini-luxe-switch {
-                appearance: none !important;
-                -webkit-appearance: none !important;
-                width: 32px !important;
-                height: 18px !important;
-                background: #334155 !important;
-                border-radius: 9999px !important;
-                position: relative !important;
-                cursor: pointer !important;
-                outline: none !important;
-                border: 1px solid rgba(255,255,255,0.15) !important;
-                transition: background 0.2s ease, border-color 0.2s ease !important;
-                margin: 0 !important;
-                display: inline-block !important;
-                flex-shrink: 0 !important;
-            }
-            .gemini-luxe-switch::before {
-                content: '' !important;
-                position: absolute !important;
-                top: 2px !important;
-                left: 2px !important;
-                width: 12px !important;
-                height: 12px !important;
-                background: #ffffff !important;
-                border-radius: 50% !important;
-                transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
-                box-shadow: 0 1px 3px rgba(0,0,0,0.4) !important;
-            }
-            .gemini-luxe-switch:checked {
-                background: linear-gradient(135deg, #2563eb, #38bdf8) !important;
-                border-color: #38bdf8 !important;
-            }
-            .gemini-luxe-switch:checked::before {
-                transform: translateX(14px) !important;
-            }
-
-            /* Luxe Buttons */
-            .gemini-luxe-btn-primary {
-                background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%) !important;
-                color: #ffffff !important;
-                border: 1px solid rgba(255, 255, 255, 0.15) !important;
-                box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35) !important;
-                border-radius: 8px !important;
-                font-weight: 700 !important;
-                cursor: pointer !important;
-                transition: all 0.15s ease !important;
-            }
-            .gemini-luxe-btn-primary:hover {
-                transform: translateY(-1px) !important;
-                box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45) !important;
-                filter: brightness(1.08) !important;
-            }
-            .gemini-luxe-btn-primary:active {
-                transform: scale(0.97) !important;
-            }
-
-            .gemini-luxe-btn-secondary {
-                background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
-                color: #ffffff !important;
-                border: 1px solid rgba(255, 255, 255, 0.12) !important;
-                box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3) !important;
-                border-radius: 8px !important;
-                font-weight: 700 !important;
-                cursor: pointer !important;
-                transition: all 0.15s ease !important;
-            }
-            .gemini-luxe-btn-secondary:hover {
-                transform: translateY(-1px) !important;
-                box-shadow: 0 6px 16px rgba(2, 132, 199, 0.4) !important;
-                filter: brightness(1.08) !important;
-            }
-            .gemini-luxe-btn-secondary:active {
-                transform: scale(0.97) !important;
-            }
-
-            /* Modal Tabs */
-            .gemini-modal-tab-btn {
-                flex: 1;
-                padding: 8px 4px;
-                background: transparent;
-                border: none;
-                border-bottom: 2px solid transparent;
-                color: #94a3b8;
-                font-size: 11px;
-                font-weight: 600;
-                cursor: pointer;
-                transition: all 0.2s ease;
-                text-align: center;
-            }
-            .gemini-modal-tab-btn.active {
-                color: #38bdf8;
-                border-bottom-color: #38bdf8;
-                background: rgba(56, 189, 248, 0.08);
-            }
+            .nota button:hover { background:#414248; color:#fff; }
+            .nota button:active { transform:translateY(1px); }
+            .nota :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+            .nota button.icon { display:grid; place-items:center; padding:0; width:30px; height:30px; color:#b9bbc4; background:transparent; flex:none; }
+            .nota button.icon:hover { background:#ffffff14; color:white; }
+            .icon svg { width:18px; height:18px; }
+            .nota button.primary { background:var(--accent); color:#1b2712; }
+            .nota button.primary:hover { background:#d4ffa0; }
+            .answer { background:#282a2f; padding:10px 12px 14px 16px; border-radius:13px; }
+            .caption { color:var(--muted); font-size:11px; font-weight:650; letter-spacing:1.2px; }
+            .gemini-status-led { background:#c3f580; width:7px; height:7px; border-radius:50%; flex:none; }
+            #gemini-model-badge { margin-right:auto; font-size:11px; letter-spacing:0; font-weight:400; }
+            #gemini-out { display:block; background:none; padding:0; border:none; width:100%; text-align:left;
+                font-size:19px; line-height:1.35; letter-spacing:-.35px; margin-top:4px; overflow-wrap:anywhere;
+                max-height:30vh; overflow:auto; white-space:pre-wrap; user-select:text; }
+            .nota label { justify-content:space-between; min-height:35px; cursor:pointer; }
+            .nota input[type=checkbox] { appearance:none; width:32px; height:18px; flex:none; border-radius:16px;
+                padding:3px; background:#4b4c53; cursor:pointer; }
+            .nota input[type=checkbox]:before { content:""; display:block; width:12px; height:12px;
+                border-radius:50%; background:#eee; transition:transform .15s; }
+            .nota input:checked { background:var(--accent); }
+            .nota input:checked:before { transform:translateX(14px); background:#243118; }
+            .options { margin:10px 2px 14px; }
+            .options label:last-child { margin-top:7px; padding-top:9px; border-top:1px solid var(--line); font-weight:600; }
+            .actions button { flex:1; padding:11px 4px; white-space:nowrap; }
+            .actions kbd { font:500 11px "Segoe UI",sans-serif; margin-left:5px; opacity:.78; }
+            #gemini-stop-btn { display:none; background:#ffaba6; color:#471416; }
+            #gemini-hud-mini-body { display:none; }
+            #gemini-direct-hud.small { padding:8px 10px; border-radius:15px; }
+            .small header,.small #gemini-hud-full-body { display:none; }
+            .small #gemini-hud-mini-body { display:flex; }
+            #gemini-mini-out { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; background:none; padding:5px; }
+            #gemini-mini-go-btn { padding:6px 12px; }
+            #gemini-key-modal { top:50%; left:50%; transform:translate(-50%,-50%); width:min(444px,calc(100vw - 24px)); padding:20px; z-index:2; box-shadow:0 0 0 100vmax #14151c55,0 18px 60px #0004; }
+            .nota small { color:var(--muted); font-size:12px; margin-right:auto; }
+            .nota nav { display:flex; border-bottom:1px solid var(--line); }
+            .nota nav button { flex:1; background:none; border-radius:0; padding:9px 0; font-size:13px; color:var(--muted); }
+            .nota nav .active { color:var(--accent); border-bottom:2px solid; }
+            .gemini-modal-tab-content { min-height:208px; padding:18px 0; }
+            .nota p { color:var(--muted); font-size:13px; margin:8px 0 16px; }
+            .nota select,.nota input[type=password],.nota input[type=text] { width:100%; background:#121317; border-color:var(--line); font-weight:400; }
+            .nota select { margin:7px 0 12px; }
+            .nota input[type=password],.nota input[type=text] { cursor:text; }
+            .nota a { color:var(--accent); font-size:13px; }
+            #gemini-modal-status:not(:empty) { margin-top:12px; font-size:13px; }
+            #gemini-modal-clear-cache { color:#ffaba6; }
+            .nota footer { border-top:1px solid var(--line); padding-top:16px; }
+            .nota footer .primary { flex:1; }
+            @media(max-width:340px) { .nota kbd { display:none; } #gemini-key-modal { padding:12px; } }
         `;
             layer.appendChild(shadowStyle);
         }
@@ -738,88 +647,42 @@
         });
     }
 
-    // ==================== ИНТЕРФЕЙС HUD 3.0 LUXE ====================
+    // ==================== ИНТЕРФЕЙС HUD 3.0 nota ====================
     let hud = null;
 
     function getCacheCount() {
         return Object.keys(answerCache).length;
     }
 
-    function applyHudModeUI() {
-        if (!hud) return;
-        const fullBody = hud.querySelector('#gemini-hud-full-body');
-        const miniBody = hud.querySelector('#gemini-hud-mini-body');
-        const minBtn = hud.querySelector('#gemini-min-btn');
-        if (!fullBody || !miniBody) return;
+    const notaMark = '<svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M2 25V8l6-5 12 13V3h6v17l-6 5L8 12v13Z"/></svg>';
 
-        if (hudMinimized) {
-            fullBody.style.display = 'none';
-            miniBody.style.display = 'flex';
-            hud.style.width = 'auto';
-            hud.style.borderRadius = '9999px';
-            hud.style.padding = '0';
-            if (minBtn) {
-                minBtn.innerText = '▢';
-                minBtn.title = 'Развернуть панель';
-            }
-        } else {
-            fullBody.style.display = 'flex';
-            miniBody.style.display = 'none';
-            hud.style.width = '355px';
-            hud.style.borderRadius = '16px';
-            hud.style.padding = '0';
-            if (minBtn) {
-                minBtn.innerText = '➖';
-                minBtn.title = 'Свернуть в капсулу';
-            }
-        }
+    function iconButton(id, title, path) {
+        return `<button class="icon" id="gemini-${id}" title="${title}" aria-label="${title}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></button>`;
+    }
+
+    function optionRow(id, label, enabled) {
+        return `<label>${label}<input type="checkbox" id="gemini-${id}" ${enabled ? 'checked' : ''}></label>`;
+    }
+
+    function applyHudModeUI() {
+        hud.classList.toggle('small', hudMinimized);
     }
 
     function setOutput(text, color = '#4ade80', fontSize = '15px') {
         const out = uiById('gemini-out');
-        const miniOut = uiById('gemini-mini-out');
-        const dot = uiById('gemini-status-dot');
-        const miniDot = uiById('gemini-mini-status-led');
-
+        const mini = uiById('gemini-mini-out');
+        const message = text.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '') || text;
         if (out) {
-            out.style.color = color;
-            out.style.fontSize = fontSize;
-            out.innerText = text;
+            out.style.color = color === '#f87171' ? '#ffaba6' : '';
+            out.style.fontSize = message.length > 50 ? fontSize : '';
+            out.innerText = message;
         }
-        if (miniOut) {
-            miniOut.style.color = color;
-            miniOut.innerText = text.length > 24 ? text.slice(0, 23) + '…' : text;
+        if (mini) mini.innerText = message;
+        for (const id of ['gemini-status-dot', 'gemini-mini-status-led']) {
+            const led = uiById(id);
+            if (led) led.style.background = color === '#4ade80' ? '' : color;
         }
-
-        // Синхронизация статусного LED пульсара
-        const isProc = isProcessing || text.includes('Поиск') || text.includes('Загрузка');
-        const isDel = text.includes('Думаю') || text.includes('Кэш') || text.includes('Ускорение');
-        const isErr = color === '#f87171' || text.includes('Ошибка') || text.includes('Все модели');
-
-        const updateLed = (el) => {
-            if (!el) return;
-            el.className = 'gemini-status-led';
-            if (isProc) {
-                el.style.background = '#38bdf8';
-                el.style.boxShadow = '0 0 12px #38bdf8';
-                el.style.animation = 'geminiPulseProc 0.9s infinite alternate';
-            } else if (isDel) {
-                el.style.background = '#facc15';
-                el.style.boxShadow = '0 0 10px #facc15';
-                el.style.animation = 'none';
-            } else if (isErr) {
-                el.style.background = '#ef4444';
-                el.style.boxShadow = '0 0 10px #ef4444';
-                el.style.animation = 'none';
-            } else {
-                el.style.background = '#22c55e';
-                el.style.boxShadow = '0 0 10px #22c55e';
-                el.style.animation = 'geminiPulseReady 2.2s infinite ease-in-out';
-            }
-        };
-
-        updateLed(dot);
-        updateLed(miniDot);
     }
 
     function ensureHUD(forceTopLayer = false) {
@@ -835,7 +698,7 @@
             if (dot && !autopilotEnabled) dot.style.background = '#22c55e';
             const out = uiById('gemini-out');
             if (out && out.innerText.includes('API')) {
-                setOutput('Готов к авто-ответу', '#4ade80', '15px');
+                setOutput('Готово к работе', '#4ade80', '15px');
             }
         }
 
@@ -851,102 +714,49 @@
         hud = document.createElement('div');
         hud.id = 'gemini-direct-hud';
 
-        let posStyle = 'top: 20px !important; right: 20px !important;';
+        let posStyle = 'top: 12px !important; right: 12px !important;';
         if (hudPos && typeof hudPos.left === 'number' && typeof hudPos.top === 'number') {
-            const clampedLeft = Math.max(8, Math.min(hudPos.left, Math.max(8, window.innerWidth - 180)));
+            const clampedLeft = Math.max(8, Math.min(hudPos.left, Math.max(8, window.innerWidth - 360)));
             const clampedTop = Math.max(8, Math.min(hudPos.top, Math.max(8, window.innerHeight - 60)));
             posStyle = `top: ${clampedTop}px !important; left: ${clampedLeft}px !important; right: auto !important;`;
         }
 
-        hud.style.cssText = `
-            position: fixed !important;
-            ${posStyle}
-            width: ${hudMinimized ? 'auto' : '355px'} !important;
-            background: rgba(13, 17, 28, 0.88) !important;
-            backdrop-filter: blur(20px) saturate(190%) !important;
-            -webkit-backdrop-filter: blur(20px) saturate(190%) !important;
-            border: 1px solid rgba(56, 189, 248, 0.4) !important;
-            border-radius: ${hudMinimized ? '9999px' : '16px'} !important;
-            box-shadow: 0 20px 60px -10px rgba(0, 0, 0, 0.8), 0 0 25px -5px rgba(56, 189, 248, 0.25) !important;
-            z-index: 2147483647 !important;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif !important;
-            color: #fff !important;
-            overflow: hidden !important;
-            user-select: none !important;
-            text-align: left !important;
-            line-height: 1.35 !important;
-            transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-radius 0.25s ease !important;
-        `;
-
+        hud.className = 'nota';
+        hud.style.cssText = posStyle;
         hud.innerHTML = `
-            <!-- Шапка перетаскивания HUD 3.0 Luxe -->
-            <div id="gemini-drag-handle" style="padding: 10px 12px; background: linear-gradient(180deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.75)); border-bottom: 1px solid rgba(255, 255, 255, 0.08); cursor: move; display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 12px; gap: 8px;">
-                <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
-                    <span id="gemini-status-dot" class="gemini-status-led ready" style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block; flex-shrink: 0; box-shadow: 0 0 10px #22c55e;"></span>
-                    <span style="font-weight: 800; font-size: 11.5px; background: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; white-space: nowrap;">✦ ВСЕОСВІТА · НА УРОК</span>
-                    <span style="font-size: 9px; padding: 2px 5px; border-radius: 9999px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-weight: 700; white-space: nowrap;">LUXE v10.7.3</span>
-                    <span id="gemini-model-badge" style="font-size: 9.5px; color: #94a3b8; font-weight: normal; white-space: nowrap;"></span>
-                </div>
-                <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
-                    <button id="gemini-stealth-quick-btn" title="Античит Стелс-щит: активен (Alt+S)" style="background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 6px; color: #38bdf8; cursor: pointer; font-size: 11px; padding: 3px 6px;">🛡️</button>
-                    <button id="gemini-key-btn" title="Настройки, модель и кэш" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; color: #cbd5e1; cursor: pointer; font-size: 12px; padding: 3px 6px;">⚙</button>
-                    <button id="gemini-min-btn" title="Свернуть в капсулу" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; color: #cbd5e1; cursor: pointer; font-size: 11px; padding: 3px 6px;">➖</button>
-                    <button id="gemini-close-btn" title="Скрыть (Alt+H чтобы вернуть)" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; color: #94a3b8; cursor: pointer; font-size: 12px; padding: 3px 6px;">✕</button>
-                </div>
+            <header id="gemini-drag-handle">
+                ${notaMark}<strong>Nota</strong>
+                ${iconButton('stealth-quick-btn', 'Стелс-режим · Alt+S', 'M12 3 4 6v6q0 5 8 9 8-4 8-9V6Z M9 12l2 2 4-5')}
+                ${iconButton('key-btn', 'Настройки', 'M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0')}
+                ${iconButton('min-btn', 'Свернуть', 'M5 12h14')}
+                ${iconButton('close-btn', 'Скрыть · Alt+H', 'M6 6l12 12M18 6 6 18')}
+            </header>
+            <div id="gemini-hud-mini-body" class="row">
+                <span id="gemini-mini-status-led" class="gemini-status-led"></span>
+                <button id="gemini-mini-out" title="Развернуть">Готово к работе</button>
+                <button id="gemini-mini-go-btn" class="primary">Решить</button>
+                ${iconButton('mini-expand-btn', 'Развернуть', 'M4 10V4h6m4 16h6v-6M4 4l6 6m10 10-6-6')}
             </div>
-
-            <!-- Компактный режим (Dynamic Island Capsule) -->
-            <div id="gemini-hud-mini-body" style="display: none; padding: 6px 12px; align-items: center; gap: 8px; background: rgba(13, 17, 28, 0.95); border-radius: 9999px;">
-                <span id="gemini-mini-status-led" class="gemini-status-led ready" style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block; flex-shrink: 0;"></span>
-                <span id="gemini-mini-out" style="font-size: 12px; font-weight: 700; color: #4ade80; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;" title="Клик: открыть">Готов</span>
-                <button id="gemini-mini-go-btn" class="gemini-luxe-btn-primary" style="padding: 4px 10px; font-size: 11px; border-radius: 9999px; white-space: nowrap;">⚡ РЕШИТЬ</button>
-                <button id="gemini-mini-expand-btn" title="Развернуть" style="background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 12px; padding: 2px;">▢</button>
-            </div>
-
-            <!-- Полный режим HUD 3.0 Luxe -->
-            <div id="gemini-hud-full-body" style="padding: 12px; display: flex; flex-direction: column; gap: 10px;">
-                <div style="position: relative; display: flex; align-items: stretch; gap: 6px;">
-                    <div id="gemini-out" style="flex: 1; background: radial-gradient(circle at 50% 0%, rgba(30, 41, 59, 0.5), rgba(2, 6, 23, 0.85)); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 12px; box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6); padding: 10px 12px; font-size: 15px; font-weight: bold; color: #4ade80; text-align: center; cursor: pointer; min-height: 28px; word-break: break-word; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease;" title="Клик: пропустить задержку / скопировать ответ">Готов к авто-ответу</div>
-                    <button id="gemini-reask-btn" title="Переспросить AI заново (игнорируя кэш)" style="background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; color: #cbd5e1; padding: 0 10px; cursor: pointer; font-size: 13px; transition: all 0.15s ease;">🔄</button>
+            <div id="gemini-hud-full-body">
+                <div class="answer">
+                    <div class="row caption">
+                        <span id="gemini-status-dot" class="gemini-status-led"></span> ОТВЕТ
+                        <span id="gemini-model-badge"></span>
+                        ${iconButton('reask-btn', 'Запросить заново · Alt+Shift+Q', 'M20 10a8 8 0 1 0-1 7M20 4v6h-6')}
+                    </div>
+                    <button id="gemini-out" aria-live="polite" title="Скопировать ответ или пропустить паузу">Готово к работе</button>
                 </div>
-
-                <div style="display: flex; flex-direction: column; gap: 7px; background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255, 255, 255, 0.06); padding: 10px 12px; border-radius: 12px; font-size: 11.5px;">
-                    <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; margin: 0;">
-                        <span style="color: #cbd5e1; display: flex; align-items: center; gap: 6px;">
-                            <span style="color: #38bdf8;">🎯</span> Авто-клик варианта
-                        </span>
-                        <input type="checkbox" id="gemini-opt-click" ${autoClickOption ? 'checked' : ''} class="gemini-luxe-switch">
-                    </label>
-                    <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; margin: 0;">
-                        <span style="color: #cbd5e1; display: flex; align-items: center; gap: 6px;">
-                            <span style="color: #38bdf8;">⏩</span> Авто-переход к следующему
-                        </span>
-                        <input type="checkbox" id="gemini-opt-advance" ${autoAdvanceNext ? 'checked' : ''} class="gemini-luxe-switch">
-                    </label>
-                    <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; margin: 0;">
-                        <span style="color: #cbd5e1; display: flex; align-items: center; gap: 6px;">
-                            <span style="color: #facc15;">⏳</span> Умная задержка («как человек»)
-                        </span>
-                        <input type="checkbox" id="gemini-opt-smart-delay" ${smartDelayEnabled ? 'checked' : ''} class="gemini-luxe-switch">
-                    </label>
-                    <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; margin: 0;" title="Скрывает факт ухода с вкладки (document.hidden/visibilityState/blur)">
-                        <span style="color: #cbd5e1; display: flex; align-items: center; gap: 6px;">
-                            <span style="color: #38bdf8;">🛡️</span> Античит Стелс-щит
-                        </span>
-                        <input type="checkbox" id="gemini-opt-stealth" ${stealthShieldEnabled ? 'checked' : ''} class="gemini-luxe-switch">
-                    </label>
-                    <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; margin: 0;">
-                        <span style="color: #facc15; font-weight: bold; display: flex; align-items: center; gap: 6px;">
-                            <span>⚡</span> Полный автопилот (весь тест сам)
-                        </span>
-                        <input type="checkbox" id="gemini-opt-autopilot" ${autopilotEnabled ? 'checked' : ''} class="gemini-luxe-switch">
-                    </label>
+                <div class="options">
+                    ${optionRow('opt-click', 'Выбирать ответ', autoClickOption)}
+                    ${optionRow('opt-advance', 'Переходить дальше', autoAdvanceNext)}
+                    ${optionRow('opt-smart-delay', 'Умная пауза', smartDelayEnabled)}
+                    ${optionRow('opt-stealth', 'Стелс-режим', stealthShieldEnabled)}
+                    ${optionRow('opt-autopilot', 'Автопилот', autopilotEnabled)}
                 </div>
-
-                <div style="display: flex; gap: 8px;">
-                    <button id="gemini-go-btn" class="gemini-luxe-btn-primary" style="flex: 2; padding: 11px 8px; font-size: 13px;">⚡ РЕШИТЬ (Alt+Q)</button>
-                    <button id="gemini-next-btn" class="gemini-luxe-btn-secondary" title="Нажать кнопку Зберегти і далі (Alt+W)" style="flex: 1; padding: 11px 8px; font-size: 12px;">⏩ ДАЛІ</button>
-                    <button id="gemini-stop-btn" style="display: none; background: linear-gradient(135deg, #dc2626, #b91c1c); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 11px 12px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer;">🛑 СТОП</button>
+                <div class="row actions">
+                    <button id="gemini-go-btn" class="primary">Решить <kbd>Alt Q</kbd></button>
+                    <button id="gemini-stop-btn">Стоп <kbd>Esc</kbd></button>
+                    <button id="gemini-next-btn">Далее <kbd>Alt W</kbd></button>
                 </div>
             </div>
         `;
@@ -969,7 +779,7 @@
             btn.addEventListener('mousedown', e => e.stopPropagation());
         });
 
-        // Перетаскивание HUD 3.0 Luxe с сохранением позиции
+        // Перетаскивание HUD 3.0 nota с сохранением позиции
         const header = hud.querySelector('#gemini-drag-handle');
         let isDown = false, sx, sy, il, it;
         header.addEventListener('mousedown', e => {
@@ -980,8 +790,8 @@
 
             const move = me => {
                 if (!isDown) return;
-                const nl = Math.max(0, Math.min(il + (me.clientX - sx), window.innerWidth - 80));
-                const nt = Math.max(0, Math.min(it + (me.clientY - sy), window.innerHeight - 40));
+                const nl = Math.max(0, Math.min(il + (me.clientX - sx), window.innerWidth - r.width));
+                const nt = Math.max(0, Math.min(it + (me.clientY - sy), window.innerHeight - r.height));
                 hud.style.left = nl + 'px';
                 hud.style.top = nt + 'px';
                 hud.style.right = 'auto';
@@ -1097,6 +907,10 @@
         const outBox = hud.querySelector('#gemini-out');
         if (outBox) {
             outBox.onclick = async () => {
+                if ((!apiKey || apiKey.trim().length < 20) && outBox.innerText.includes('API')) {
+                    openSettingsModal();
+                    return;
+                }
                 if (cancelActiveDelay) {
                     cancelActiveDelay();
                     return;
@@ -1130,6 +944,8 @@
                 applyHudModeUI();
             };
         }
+
+        hud.querySelector('#gemini-mini-out').onclick = () => miniExpandBtn.click();
 
         const closeBtn = hud.querySelector('#gemini-close-btn');
         if (closeBtn) {
@@ -1168,7 +984,7 @@
         showToast('Автопилот остановлен', 'info');
     }
 
-    // ==================== МОДАЛЬНОЕ ОКНО НАСТРОЕК (LUXE STUDIO) ====================
+    // ==================== МОДАЛЬНОЕ ОКНО НАСТРОЕК (nota STUDIO) ====================
     function openSettingsModal() {
         const storedKey = _getValue("GEMINI_API_KEY", HARDCODED_KEY);
         if (storedKey && storedKey !== apiKey) apiKey = storedKey;
@@ -1178,6 +994,7 @@
 
         let modal = uiById('gemini-key-modal');
         if (modal) {
+            modal.querySelector('#gemini-modal-stealth-chk').checked = stealthShieldEnabled;
             const countSpan = modal.querySelector('#gemini-cache-count');
             if (countSpan) countSpan.innerText = getCacheCount();
             const modalInp = modal.querySelector('#gemini-modal-input');
@@ -1189,139 +1006,72 @@
 
         modal = document.createElement('div');
         modal.id = 'gemini-key-modal';
-        modal.style.cssText = `
-            position: fixed !important;
-            top: 50% !important;
-            left: 50% !important;
-            transform: translate(-50%, -50%) !important;
-            width: 440px !important;
-            max-width: 95vw !important;
-            background: rgba(13, 17, 28, 0.94) !important;
-            backdrop-filter: blur(24px) saturate(190%) !important;
-            -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
-            border: 1px solid rgba(56, 189, 248, 0.45) !important;
-            border-radius: 18px !important;
-            box-shadow: 0 25px 70px rgba(0,0,0,0.9), 0 0 35px rgba(56, 189, 248, 0.25) !important;
-            z-index: 2147483647 !important;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif !important;
-            color: #fff !important;
-            padding: 22px !important;
-            box-sizing: border-box !important;
-            user-select: none !important;
-        `;
-
+        modal.className = 'nota';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-label', 'Настройки Nota');
         modal.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;">
-                <div style="display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:16px;">⚙</span>
-                    <span style="font-weight:800; font-size:14px; background:linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">Настройки Assistant Luxe v10.7.3</span>
+            <header>${notaMark}<strong>Настройки</strong><small>Nota 10.8.0</small>
+                ${iconButton('modal-close-btn', 'Закрыть', 'M6 6l12 12M18 6 6 18')}
+            </header>
+            <nav>
+                <button class="gemini-modal-tab-btn active" data-tab="tab-api">Gemini</button>
+                <button class="gemini-modal-tab-btn" data-tab="tab-logic">Решение</button>
+                <button class="gemini-modal-tab-btn" data-tab="tab-stealth">Стелс</button>
+                <button class="gemini-modal-tab-btn" data-tab="tab-cache">Кэш</button>
+            </nav>
+            <div id="tab-api" class="gemini-modal-tab-content">
+                <label for="gemini-modal-input">Ключ API</label>
+                <div class="row">
+                    <input id="gemini-modal-input" type="password" placeholder="AIza…" autocomplete="off">
+                    ${iconButton('modal-toggle-eye', 'Показать или скрыть ключ', 'M2 12Q12-3 22 12 12 27 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0')}
+                    ${iconButton('modal-paste-btn', 'Вставить из буфера', 'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4')}
                 </div>
-                <button id="gemini-modal-close-btn" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:18px; line-height:1;">✕</button>
+                <p><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Получить ключ в Google AI Studio ↗</a></p>
+                <label for="gemini-modal-model">Модель</label>
+                <select id="gemini-modal-model">
+                    <option value="auto">Автоматический выбор</option>
+                    ${DEFAULT_MODELS.map(model => `<option value="${model}">${model}</option>`).join('')}
+                </select>
             </div>
-
-            <!-- Вкладки навигации -->
-            <div style="display:flex; gap:2px; margin-bottom:14px; background:rgba(2, 6, 23, 0.6); border-radius:10px; padding:3px; border:1px solid rgba(255,255,255,0.06);">
-                <button class="gemini-modal-tab-btn active" data-tab="tab-api">⚡ Модели & API</button>
-                <button class="gemini-modal-tab-btn" data-tab="tab-stealth">🛡️ Стелс & Античит</button>
-                <button class="gemini-modal-tab-btn" data-tab="tab-logic">🧠 Логика & CoT</button>
-                <button class="gemini-modal-tab-btn" data-tab="tab-cache">💾 Кэш & Бэкап</button>
+            <div id="tab-logic" class="gemini-modal-tab-content" style="display:none">
+                <label for="gemini-modal-delay-profile">Пауза перед ответом</label>
+                <select id="gemini-modal-delay-profile">
+                    <option value="smart">По таймеру теста</option>
+                    <option value="fast">Короткая</option>
+                    <option value="none">Минимальная</option>
+                </select>
+                ${optionRow('modal-cot-chk', 'Подробный анализ', cotModeEnabled)}
+                <p>Модель получает больше времени на сложные задачи. Ответ может прийти позже.</p>
             </div>
-
-            <!-- Вкладка 1: API & Модели -->
-            <div id="tab-api" class="gemini-modal-tab-content" style="display:block;">
-                <div style="font-size:12px; color:#cbd5e1; margin-bottom:8px;">
-                    Личный бесплатный API ключ Google Gemini:
-                </div>
-                <a href="https://aistudio.google.com/app/apikey" target="_blank" style="display:flex; align-items:center; justify-content:center; gap:8px; background:linear-gradient(135deg, #2563eb, #0284c7); color:#fff; padding:9px; border-radius:8px; text-decoration:none; font-weight:bold; font-size:12px; margin-bottom:10px;">
-                    <span>🌐</span> Получить бесплатный ключ в Google AI Studio
-                </a>
-                <div style="display:flex; gap:6px; margin-bottom:14px;">
-                    <input id="gemini-modal-input" type="password" placeholder="AIza..." value="${apiKey || ''}" style="flex:1; background:#020617; border:1px solid #334155; border-radius:8px; padding:8px 10px; color:#fff; font-size:12px; font-family:monospace; outline:none;">
-                    <button id="gemini-modal-toggle-eye" title="Показать/скрыть" style="background:#1e293b; border:1px solid #334155; border-radius:8px; color:#cbd5e1; padding:0 10px; cursor:pointer;">👁</button>
-                    <button id="gemini-modal-paste-btn" title="Вставить из буфера" style="background:#1e293b; border:1px solid #334155; border-radius:8px; color:#cbd5e1; padding:0 10px; cursor:pointer;">📋</button>
-                </div>
-
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(30, 41, 59, 0.6); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
-                    <span style="font-size:12px; color:#cbd5e1;">Приоритетная модель:</span>
-                    <select id="gemini-modal-model" style="background:#020617; color:#fff; border:1px solid #334155; border-radius:8px; padding:6px 10px; font-size:12px; outline:none; max-width:270px;">
-                        <option value="auto" ${preferredModel === 'auto' ? 'selected' : ''}>Авто (каскадный failover ⚡)</option>
-                        <option value="gemini-3.1-flash-lite" ${preferredModel === 'gemini-3.1-flash-lite' ? 'selected' : ''}>gemini-3.1-flash-lite (ультраэконом · $0.25/1M)</option>
-                        <option value="gemini-3.5-flash-lite" ${preferredModel === 'gemini-3.5-flash-lite' ? 'selected' : ''}>gemini-3.5-flash-lite (новейший Lite · $0.30/1M)</option>
-                        <option value="gemini-3.8-flash" ${preferredModel === 'gemini-3.8-flash' ? 'selected' : ''}>gemini-3.8-flash (баланс скорость/ум · $0.75/1M)</option>
-                        <option value="gemini-4-hydrogen" ${preferredModel === 'gemini-4-hydrogen' ? 'selected' : ''}>gemini-4-hydrogen (Gen-4 Fast · $1.50/1M)</option>
-                    </select>
-                </div>
+            <div id="tab-stealth" class="gemini-modal-tab-content" style="display:none">
+                ${optionRow('modal-stealth-chk', 'Стелс-режим', stealthShieldEnabled)}
+                <p>Меняет обработку событий потери фокуса на странице. Чтобы применить отключение полностью, перезагрузите вкладку.</p>
             </div>
-
-            <!-- Вкладка 2: Стелс & Античит -->
-            <div id="tab-stealth" class="gemini-modal-tab-content" style="display:none;">
-                <div style="background:rgba(30, 41, 59, 0.6); border:1px solid rgba(255,255,255,0.06); padding:12px; border-radius:10px; margin-bottom:12px;">
-                    <label style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; margin-bottom:8px;">
-                        <span style="font-size:12px; font-weight:700; color:#38bdf8;">🛡️ Античит Стелс-щит</span>
-                        <input type="checkbox" id="gemini-modal-stealth-chk" ${stealthShieldEnabled ? 'checked' : ''} class="gemini-luxe-switch">
-                    </label>
-                    <div style="font-size:11px; color:#94a3b8; line-height:1.45;">
-                        Блокирует встроенные античит-детекторы Всеосвіти и Наурок:<br>
-- Подменяет <code>document.hidden</code> и <code>visibilityState</code> на постоянный активный статус.<br>
-- Блокирует события <code>visibilitychange</code>, <code>blur</code>, <code>focusout</code> при переключении окон.<br>
-- Разблокирует контекстное меню и копирование.
-                    </div>
-                </div>
-                <div style="font-size:11px; color:#cbd5e1; background:rgba(2, 6, 23, 0.5); padding:10px; border-radius:8px; border-left:3px solid #38bdf8;">
-                    💡 <b>Горячая клавиша Boss Key (Alt+S):</b> мгновенно скрывает панель и активирует максимальный стелс.
+            <div id="tab-cache" class="gemini-modal-tab-content" style="display:none">
+                ${optionRow('modal-cache-chk', 'Сохранять ответы', localCacheEnabled)}
+                <p>Ответов в этом браузере — <span id="gemini-cache-count">${getCacheCount()}</span> из 300.</p>
+                <div class="row actions">
+                    <button id="gemini-modal-export-btn">Экспорт</button>
+                    <button id="gemini-modal-import-btn">Импорт</button>
+                    <button id="gemini-modal-clear-cache">Очистить</button>
                 </div>
             </div>
-
-            <!-- Вкладка 3: Логика & CoT -->
-            <div id="tab-logic" class="gemini-modal-tab-content" style="display:none;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(30, 41, 59, 0.6); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
-                    <span style="font-size:12px; color:#cbd5e1;">Режим задержки:</span>
-                    <select id="gemini-modal-delay-profile" style="background:#020617; color:#fff; border:1px solid #334155; border-radius:8px; padding:6px 10px; font-size:12px; outline:none;">
-                        <option value="smart" ${delayProfile === 'smart' ? 'selected' : ''}>Умная (адаптивно по таймеру теста)</option>
-                        <option value="fast" ${delayProfile === 'fast' ? 'selected' : ''}>Быстрая (2–4 сек)</option>
-                        <option value="none" ${delayProfile === 'none' ? 'selected' : ''}>Минимальная (1 сек)</option>
-                    </select>
-                </div>
-                <div style="background:rgba(30, 41, 59, 0.6); padding:12px; border-radius:10px; margin-bottom:12px;">
-                    <label style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; margin-bottom:6px;">
-                        <span style="font-size:12px; font-weight:700; color:#c084fc;">🧠 Chain-of-Thought (CoT)</span>
-                        <input type="checkbox" id="gemini-modal-cot-chk" ${cotModeEnabled ? 'checked' : ''} class="gemini-luxe-switch">
-                    </label>
-                    <div style="font-size:11px; color:#94a3b8; line-height:1.4;">
-                        Включает пошаговое внутреннее рассуждение модели (бюджет 4096 токенов) для сложных олимпиад, формул и задач по физике/химии. Точнее, но занимает больше времени.
-                    </div>
-                </div>
-            </div>
-
-            <!-- Вкладка 4: Кэш & Бэкап -->
-            <div id="tab-cache" class="gemini-modal-tab-content" style="display:none;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(30, 41, 59, 0.6); padding:10px 12px; border-radius:10px; margin-bottom:12px;">
-                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin:0;">
-                        <input type="checkbox" id="gemini-modal-cache-chk" ${localCacheEnabled ? 'checked' : ''} class="gemini-luxe-switch">
-                        <span style="font-size:12px; color:#cbd5e1;">Локальный кэш (<span id="gemini-cache-count" style="color:#4ade80; font-weight:bold;">${getCacheCount()}</span> ответов)</span>
-                    </label>
-                    <button id="gemini-modal-clear-cache" style="background:#334155; color:#f87171; border:none; border-radius:6px; padding:5px 10px; font-size:11px; font-weight:bold; cursor:pointer;">🗑 Очистить</button>
-                </div>
-                <div style="display:flex; gap:8px;">
-                    <button id="gemini-modal-export-btn" class="gemini-luxe-btn-secondary" style="flex:1; padding:8px; font-size:11px;">📤 Экспорт кэша</button>
-                    <button id="gemini-modal-import-btn" style="flex:1; background:rgba(234, 88, 12, 0.2); border:1px solid #ea580c; color:#fdba74; border-radius:8px; padding:8px; font-size:11px; font-weight:bold; cursor:pointer;">📥 Импорт кэша</button>
-                </div>
-            </div>
-
-            <div style="display:flex; gap:10px; margin-top:14px; border-top:1px solid rgba(255,255,255,0.08); padding-top:14px;">
-                <button id="gemini-modal-save-btn" class="gemini-luxe-btn-primary" style="flex:2; padding:11px; font-size:13px;">
-                    ✅ Сохранить и применить
-                </button>
-                <button id="gemini-modal-cancel-btn" style="flex:1; background:rgba(51, 65, 85, 0.6); color:#cbd5e1; border:1px solid rgba(255,255,255,0.1); padding:11px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer;">
-                    Закрыть
-                </button>
-            </div>
-            <div id="gemini-modal-status" style="margin-top:10px; font-size:12px; text-align:center; min-height:18px;"></div>
+            <footer class="row">
+                <button id="gemini-modal-cancel-btn">Закрыть</button>
+                <button id="gemini-modal-save-btn" class="primary">Сохранить</button>
+            </footer>
+            <div id="gemini-modal-status" role="status"></div>
         `;
-
+        modal.querySelector('#gemini-modal-input').value = apiKey || '';
+        modal.querySelector('#gemini-modal-model').value = preferredModel;
+        modal.querySelector('#gemini-modal-delay-profile').value = delayProfile;
         target.appendChild(modal);
 
-        const close = () => { modal.style.display = 'none'; };
+        const close = () => {
+            modal.style.display = 'none';
+            modal.querySelector('#gemini-modal-input').type = 'password';
+            uiById('gemini-key-btn')?.focus({ preventScroll: true });
+        };
         modal.querySelector('#gemini-modal-close-btn').onclick = close;
         modal.querySelector('#gemini-modal-cancel-btn').onclick = close;
 
@@ -1387,6 +1137,7 @@
         if (stealthChk) {
             stealthChk.onchange = () => {
                 stealthShieldEnabled = stealthChk.checked;
+                uiById('gemini-opt-stealth').checked = stealthShieldEnabled;
                 _setValue("STEALTH_SHIELD_ENABLED", stealthShieldEnabled);
                 if (stealthShieldEnabled) initAntiCheatShield();
             };
@@ -1416,6 +1167,7 @@
             const val = inp.value.trim();
             if (!val) {
                 apiKey = "";
+                setOutput('Нажмите для настройки API', '#facc15');
                 _setValue("GEMINI_API_KEY", "");
                 status.style.color = '#4ade80';
                 status.innerText = '✅ Настройки сохранены (ключ очищен)';
@@ -1436,7 +1188,7 @@
             if (dot) dot.style.background = '#22c55e';
             const out = uiById('gemini-out');
             if (out && (out.innerText.includes('API') || out.innerText.includes('Готов'))) {
-                setOutput('Готов к авто-ответу', '#4ade80', '15px');
+                setOutput('Готово к работе', '#4ade80', '15px');
             }
 
             status.style.color = '#38bdf8';
@@ -3010,7 +2762,7 @@ ${q}`;
                                 setTimeout(() => doRequest(modelIndex, retryAttempt), 2000);
                                 return;
                             }
-                            console.warn(`[Quiz Assistant v10.7.3] Model ${currentModel} returned ${res.status}, failover...`);
+                            console.warn(`[Quiz Assistant v10.8.0] Model ${currentModel} returned ${res.status}, failover...`);
                             doRequest(modelIndex + 1, 0);
                         }
                     },

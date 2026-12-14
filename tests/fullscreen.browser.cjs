@@ -36,11 +36,24 @@ async function run(browser, mode) {
             await page.waitForFunction(() => document.fullscreenElement);
             // Allow the periodic HUD maintenance to run.
             await page.waitForTimeout(850);
+            await click('min-btn');
+            assert.ok(await visible('mini-out'));
+            assert.ok(!await visible('hud-full-body'));
+            await click('mini-out');
+            assert.ok(await visible('hud-full-body'));
             await click('key-btn');
             assert.ok(await visible('key-modal'), 'settings button must accept a physical click');
             await click('modal-input');
             await page.waitForTimeout(850);
             assert.equal(await page.evaluate(() => panel.activeElement?.id), 'gemini-modal-input');
+            for (const tab of ['logic', 'stealth', 'cache', 'api']) {
+                const center = await page.evaluate(name => {
+                    const rect = panel.querySelector('[data-tab="tab-' + name + '"]').getBoundingClientRect();
+                    return [rect.x + rect.width / 2, rect.y + rect.height / 2];
+                }, tab);
+                await page.mouse.click(...center);
+                assert.ok(await page.evaluate(name => panel.getElementById('tab-' + name).offsetHeight > 0, tab));
+            }
             await click('modal-close-btn');
             assert.ok(!await visible('key-modal'));
             const [x, y] = await point('drag-handle');
