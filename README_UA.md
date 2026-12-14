@@ -2,7 +2,7 @@
 
 Помічник для тренувальних тестів на Всеосвіті й На Урок. Працює через Tampermonkey та Google Gemini.
 
-**[Встановити Nota 10.8.2](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js)** · [Реліз](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/tag/v10.8.2) · [Русский](README.md) · [Історія змін](CHANGELOG.md)
+**[Встановити Nota 10.8.2](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/v10.8.2/gemini-quiz-assistant.user.js)** · [Реліз](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/tag/v10.8.2) · [Русский](README.md) · [Історія змін](CHANGELOG.md)
 
 ![Панель Nota й налаштування Gemini](nota-next.png)
 
