@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Vseosvita + Naurok.ua AI Assistant Pro Luxe
 // @namespace    https://vseosvita.ua/
-// @version      10.7.2
-// @description  Премиальный AI-помощник v10.7.2 [Luxe Edition] для Всеосвіти та naurok.ua через актуальные ультрабюджетные модели Google Gemini (3.1/3.5 Flash-Lite, 3.8 Flash, 4 Hydrogen): Stealth Anti-Cheat Shield, Glassmorphism HUD 3.0 (Closed Shadow DOM), все типы вопросов и автопилот.
+// @version      10.7.3
+// @description  Премиальный AI-помощник v10.7.3 [Luxe Edition] для Всеосвіти та naurok.ua через актуальные ультрабюджетные модели Google Gemini (3.1/3.5 Flash-Lite, 3.8 Flash, 4 Hydrogen): Stealth Anti-Cheat Shield, Glassmorphism HUD 3.0 (Closed Shadow DOM), все типы вопросов и автопилот.
 // @author       Antigravity
 // @updateURL    https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js
 // @downloadURL  https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js
@@ -276,7 +276,7 @@
             card.innerHTML = `
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
                     <div style="font-weight:800; font-size:13px; background:linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip:text; -webkit-text-fill-color:transparent; display:flex; align-items:center; gap:6px;">
-                        <span>✦</span> ВСЕОСВІТА · НА УРОК <span style="font-size:9.5px; padding:2px 5px; border-radius:9999px; background:rgba(56, 189, 248, 0.15); border:1px solid rgba(56, 189, 248, 0.3); color:#38bdf8;">v10.7.2 LUXE</span>
+                        <span>✦</span> ВСЕОСВІТА · НА УРОК <span style="font-size:9.5px; padding:2px 5px; border-radius:9999px; background:rgba(56, 189, 248, 0.15); border:1px solid rgba(56, 189, 248, 0.3); color:#38bdf8;">v10.7.3 LUXE</span>
                     </div>
                     <button id="vse-studio-close" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:16px;">✕</button>
                 </div>
@@ -405,6 +405,7 @@
 
     let antiCheatInitialized = false;
     let uiHost = null;
+    let selectionListenersInstalled = false;
     let uiShadow = null;
     let uiSelectionStyleInjected = false;
 
@@ -488,7 +489,12 @@
     function ensureUiLayer(forceTopLayer = false) {
         const fs = document.fullscreenElement || document.mozFullScreenElement || document.webkitFullscreenElement;
         const supportsPopover = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
-        const target = supportsPopover ? (document.documentElement || document.body) : (fs || document.body || document.documentElement);
+        // Popover controls paint order, but content outside the fullscreen subtree
+        // can still be inert. Keep the host inside the interactive container.
+        let target = fs || (supportsPopover ? document.documentElement : document.body) || document.documentElement;
+        if (fs && fs.querySelector('dialog[open]')) {
+            try { target = fs.querySelector('dialog:modal') || fs; } catch (e) {}
+        }
         if (!target) return null;
 
         if (!uiHost || !uiShadow) {
@@ -587,8 +593,7 @@
     }
 
     // Разблокировка выделения, копирования и внедрение стилей Luxe HUD 3.0 внутрь Shadow DOM
-    function unlockSelection() {
-        const layer = ensureUiLayer();
+    function unlockSelection(layer) {
         if (layer && !layer.getElementById('gemini-style-v10')) {
             const shadowStyle = document.createElement('style');
             shadowStyle.id = 'gemini-style-v10';
@@ -726,6 +731,8 @@
             }
         }
 
+        if (selectionListenersInstalled) return;
+        selectionListenersInstalled = true;
         ['copy', 'cut', 'selectstart', 'contextmenu'].forEach(evt => {
             document.addEventListener(evt, e => e.stopImmediatePropagation(), true);
         });
@@ -816,7 +823,9 @@
     }
 
     function ensureHUD(forceTopLayer = false) {
-        unlockSelection();
+        const target = ensureUiLayer(forceTopLayer);
+        if (!target) return;
+        unlockSelection(target);
 
         // Горячая подгрузка ключа, если пользователь привязал его в соседней вкладке AI Studio
         const storedKey = _getValue("GEMINI_API_KEY", HARDCODED_KEY);
@@ -830,12 +839,9 @@
             }
         }
 
-        const target = ensureUiLayer(forceTopLayer);
-        if (!target) return;
-
         let existing = uiById('gemini-direct-hud');
         if (existing) {
-            if (existing.parentElement !== target) target.appendChild(existing);
+            if (existing.parentNode !== target) target.appendChild(existing);
             if (!hudHiddenByUser) {
                 existing.style.display = 'block';
             }
@@ -878,7 +884,7 @@
                 <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
                     <span id="gemini-status-dot" class="gemini-status-led ready" style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block; flex-shrink: 0; box-shadow: 0 0 10px #22c55e;"></span>
                     <span style="font-weight: 800; font-size: 11.5px; background: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; white-space: nowrap;">✦ ВСЕОСВІТА · НА УРОК</span>
-                    <span style="font-size: 9px; padding: 2px 5px; border-radius: 9999px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-weight: 700; white-space: nowrap;">LUXE v10.7.2</span>
+                    <span style="font-size: 9px; padding: 2px 5px; border-radius: 9999px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); color: #38bdf8; font-weight: 700; white-space: nowrap;">LUXE v10.7.3</span>
                     <span id="gemini-model-badge" style="font-size: 9.5px; color: #94a3b8; font-weight: normal; white-space: nowrap;"></span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
@@ -1177,7 +1183,7 @@
             const modalInp = modal.querySelector('#gemini-modal-input');
             if (modalInp && apiKey) modalInp.value = apiKey;
             modal.style.display = 'block';
-            if (modal.parentElement !== target) target.appendChild(modal);
+            if (modal.parentNode !== target) target.appendChild(modal);
             return;
         }
 
@@ -1208,7 +1214,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;">
                 <div style="display:flex; align-items:center; gap:8px;">
                     <span style="font-size:16px;">⚙</span>
-                    <span style="font-weight:800; font-size:14px; background:linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">Настройки Assistant Luxe v10.7.2</span>
+                    <span style="font-weight:800; font-size:14px; background:linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">Настройки Assistant Luxe v10.7.3</span>
                 </div>
                 <button id="gemini-modal-close-btn" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:18px; line-height:1;">✕</button>
             </div>
@@ -3004,7 +3010,7 @@ ${q}`;
                                 setTimeout(() => doRequest(modelIndex, retryAttempt), 2000);
                                 return;
                             }
-                            console.warn(`[Quiz Assistant v10.7.0] Model ${currentModel} returned ${res.status}, failover...`);
+                            console.warn(`[Quiz Assistant v10.7.3] Model ${currentModel} returned ${res.status}, failover...`);
                             doRequest(modelIndex + 1, 0);
                         }
                     },
