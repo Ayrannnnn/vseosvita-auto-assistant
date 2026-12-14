@@ -2,15 +2,16 @@
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nota</title>
 <style>
-body{background:#191a20;color:white;font:16px system-ui;width:300px;margin:16px}
-h1{color:#c4f589}input,button{box-sizing:border-box;width:100%;padding:12px;background:#30313a;color:white;border:none;border-radius:14px;font:inherit;margin-bottom:10px}
-button{background:#c4f589;color:#15161b;font-weight:bold}button:disabled{opacity:.55}
-p{font-size:14px;color:#ceced6}output{white-space:pre-wrap;overflow-wrap:anywhere}
+body{background:#191a20;color:white;font:16px system-ui;width:300px;margin:14px}
+h1{color:#c4f589;font-size:24px}input,button{box-sizing:border-box;width:100%;padding:12px 6px;background:#30313a;color:white;border:none;border-radius:14px;font:inherit;margin-bottom:10px}
+button{font-weight:bold}button:disabled{opacity:.55}
+#solve{background:#c4f589;color:#15161b}#auto{background:#483958}
+div{display:flex;gap:6px}
+p{font-size:13px;color:#ceced6}output{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 <h1>Nota</h1>
 <input type="password" autocomplete="off" placeholder="Ключ Gemini" aria-label="Ключ Gemini">
-<p>Текст и изображения задания будут отправлены Google Gemini. Ключ действует до закрытия панели.</p>
-<label><input type="checkbox" style="width:auto"> Объяснить по шагам</label>
-<button>Разобрать вопрос</button>
 <output aria-live="polite"></output>
+<div><button id="solve">Решить</button><button id="next">Далее</button><button id="auto">Авто</button></div>
+<p>«Решить» отправит вопрос и изображения Google Gemini и отметит ответ. «Авто» также отправляет ответы сайту, пока панель открыта. Ключ действует до закрытия панели.</p>
 <script src="popup.js"></script></html>

@@ -7,7 +7,10 @@ xcrun simctl bootstatus "$device" -b
 app=DerivedData/Build/Products/Debug-iphonesimulator/Nota.app
 test -f "$app/PlugIns/NotaSafari.appex/reader.js"
 xcrun simctl install "$device" "$app"
-xcrun simctl launch "$device" ua.ayrannnnn.nota
+xcrun simctl launch "$device" ua.ayrannnnn.nota -fixture || {
+  sleep 10
+  xcrun simctl launch "$device" ua.ayrannnnn.nota -fixture
+}
 sleep 4
 xcrun simctl io "$device" screenshot build/results/Nota.png
 ditto -c -k --keepParent "$app" build/results/Nota-simulator.zip

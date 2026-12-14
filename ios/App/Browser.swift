@@ -37,7 +37,7 @@ import WebKit
             <div class="v-test-questions-title">Example 7 + 8</div>
             <div class="v-test-questions-radio-block"><input type="radio" id="a" name="opt"><label for="a">15</label></div>
             <div class="v-test-questions-radio-block"><input type="radio" id="b" name="opt"><label for="b">16</label></div>
-            </div><button onclick="document.body.innerHTML=\'<h1>Done</h1>\'">Далі</button>
+            </div><button onclick="if(document.getElementById('a').checked)document.body.innerHTML='<p>Done</p>'">Далі</button>
             """, baseURL:url)
             return
         }
