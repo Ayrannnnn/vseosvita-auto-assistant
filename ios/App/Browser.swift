@@ -22,6 +22,19 @@ import WebKit
             message = "Введите ссылку Всеосвіти или На Урок"; return
         }
         message = ""
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-fixture") {
+            web.loadHTMLString("""
+            <meta name="viewport" content="width=device-width">
+            <div class="question-item" data-quest_type="1">
+            <div class="v-test-questions-title">Example 7 + 8</div>
+            <div class="v-test-questions-radio-block"><input type="radio" id="a" name="opt"><label for="a">15</label></div>
+            <div class="v-test-questions-radio-block"><input type="radio" id="b" name="opt"><label for="b">16</label></div>
+            </div>
+            """, baseURL:url)
+            return
+        }
+        #endif
         web.load(URLRequest(url:url))
     }
 
