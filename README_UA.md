@@ -1,10 +1,12 @@
-# Nota · Safari 10.9.3 · Android 10.9.3 · Tampermonkey 10.9.0
+# Nota · Tampermonkey 10.9.4 · Safari 10.9.3 · Android 10.9.3
 
 Помічник для тестів на Всеосвіті й На Урок. На iPhone Nota працює безпосередньо в Safari через Userscripts, на Android відкриває завдання у вбудованому браузері, на комп’ютері працює через Tampermonkey.
 
 **[Встановити на iPhone](safari/README.md)** · [Userscripts в App Store](https://apps.apple.com/ua/app/userscripts/id1463298887) · [Відкрити скрипт у Safari](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/safari/nota.user.js)
 
-**[Завантажити APK для Android](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/download/android-10.9.3/Nota-10.9.3.apk)** · [Встановити на комп’ютер](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/v10.9.0/gemini-quiz-assistant.user.js) · [Русский](README.md) · [Усі випуски](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases)
+**[Встановити на комп’ютер](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/v10.9.4/gemini-quiz-assistant.user.js)** · [ZIP для Windows](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/download/v10.9.4/Nota-10.9.4-Windows.zip) · [Завантажити APK для Android](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/download/android-10.9.3/Nota-10.9.3.apk) · [Русский](README.md) · [Усі випуски](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases)
+
+**[Tampermonkey 10.9.4](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/tag/v10.9.4)** · Виправлено помилку обробки відповідей Gemini на платформах «На Урок» і «Всеосвіта». Nota розпізнає номери варіантів у лапках і відповіді в різних форматах JSON. Якщо вибір неоднозначний, автопілот зупиняється до надсилання. Некоректні записи кешу замінюються після нового запиту.
 
 **Android 10.9.3** · Таймер і повторне відображення варіантів більше не мають викликати хибне повідомлення про зміну питання. Якщо номер або текст змінився, Nota скасовує підстановку. Поліпшено обробку відповідей Gemini з десятковою комою. Якщо варіант не вдалося визначити, Nota показує відповідь для ручної перевірки без автоматичного надсилання.
 
@@ -58,7 +60,9 @@
 
 ![Nota · Tampermonkey](nota-next.png)
 
-> **Оновлення з 10.8.2.** Відкрийте посилання «Встановити на комп’ютер» й підтвердьте оновлення до 10.9.0. Якщо Tampermonkey пропонує перевстановлення зі скиданням налаштувань, натисніть «Скасувати». Перед початком тесту перезавантажте вкладку.
+> **Оновлення до 10.9.4.** [Відкрийте скрипт](https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/v10.9.4/gemini-quiz-assistant.user.js) і підтвердьте оновлення в Tampermonkey. Якщо пропонується перевстановлення зі скиданням налаштувань, натисніть «Скасувати». Перезавантажте вкладку з тестом.
+
+У Windows також можна [завантажити ZIP](https://github.com/Ayrannnnn/vseosvita-auto-assistant/releases/download/v10.9.4/Nota-10.9.4-Windows.zip), розпакувати його й запустити **ЗАПУСТИ МЕНЯ.bat**. Якщо Tampermonkey уже встановлено, виберіть браузер і натисніть другу кнопку.
 
 ### Перший запуск
 

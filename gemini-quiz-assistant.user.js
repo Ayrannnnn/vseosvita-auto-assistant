@@ -4,7 +4,7 @@
 // @name:uk      Nota — Всеосвіта й На Урок
 // @name:en      Nota — Vseosvita & Naurok
 // @namespace    https://vseosvita.ua/
-// @version      10.9.0
+// @version      10.9.4
 // @description  Nota — помощник для тренировочных тестов на Всеосвіті и На Урок с Google Gemini.
 // @author       Antigravity
 // @updateURL    https://raw.githubusercontent.com/Ayrannnnn/vseosvita-auto-assistant/main/gemini-quiz-assistant.user.js
@@ -86,8 +86,23 @@
         return status === 'network' || status === 429 || (typeof status === 'number' && status >= 500);
     }
 
+    function answerSchema(plan) {
+        const array = (items, minItems, maxItems = minItems) => ({type:'ARRAY', items, minItems, maxItems});
+        const indices = {type:'INTEGER'};
+        if (plan.type === 'groups') {
+            const groups = plan.parts;
+            const limit = Math.max(...groups.map(g => g.multiple ? g.nodes.length : 1));
+            const choices = array(indices, 1, limit);
+            return groups.length === 1 ? choices : array(choices, groups.length);
+        }
+        if (plan.type === 'multiple') return array(indices, 1, plan.nodes.length);
+        if (['single','boolean'].includes(plan.type)) return array(indices, 1);
+        if (['text','multiText','gaps','free'].includes(plan.type)) return array({type:'STRING'}, plan.count);
+        return array(plan.type === 'range' ? {type:'NUMBER'} : indices, plan.count);
+    }
+
     // Запрос к Google Gemini API.
-    function buildGeminiRequest(model, promptText, images, keyOverride) {
+    function buildGeminiRequest(model, promptText, images, keyOverride, plan) {
         const useKey = (keyOverride || apiKey).trim();
         return {
             url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -99,7 +114,8 @@
                 contents: [{ parts: [{ text: promptText }, ...images] }],
                 generationConfig: Object.assign({
                     temperature: 0.1,
-                    maxOutputTokens: cotModeEnabled ? 8192 : 1024
+                    maxOutputTokens: cotModeEnabled ? 8192 : plan ? 4096 : 1024,
+                    ...(plan && {responseMimeType:'application/json', responseSchema:answerSchema(plan)})
                 }, cotModeEnabled ? { thinkingConfig: { thinkingBudget: 4096, includeThoughts: false } } : {})
             }))
         };
@@ -119,21 +135,65 @@
             if (brace) {
                 try { data = JSON.parse(brace[1]); } catch (e2) {}
             }
-            if (!data) throw new Error('non-json response');
+        if (!data) throw Error('Не удалось прочитать ответ сервера Gemini. Повторите запрос.');
         }
 
-        const parts = data.candidates?.[0]?.content?.parts || [];
-        let rawAnswer = "";
-        for (const p of parts) {
-            if (!p.thought && p.text) rawAnswer += p.text;
+        const candidate = data?.candidates?.[0];
+        const reason = candidate?.finishReason;
+        if (reason === 'MAX_TOKENS') throw Error('Gemini исчерпал лимит ответа. Повторите запрос.');
+        if (data?.promptFeedback?.blockReason || ['SAFETY','BLOCKLIST','PROHIBITED_CONTENT','RECITATION'].includes(reason)) {
+            throw Error('Gemini заблокировал ответ. Проверьте задание вручную.');
         }
-        if (!rawAnswer && parts.length > 0) {
-            rawAnswer = parts[parts.length - 1].text || "";
+        if (reason && reason !== 'STOP') throw Error('Gemini не завершил ответ. Повторите запрос.');
+        const parts = candidate?.content?.parts;
+        const answer = Array.isArray(parts)
+            ? parts.filter(p => !p?.thought && typeof p?.text === 'string').map(p => p.text).join('')
+            : candidate?.text;
+        return typeof answer === 'string' ? answer.trim() : '';
+    }
+
+    // Приводим только однозначные ответы к формату плана. Проверка количества,
+    // диапазона и уникальности остаётся общей для всех вариантов записи.
+    function decodeDesktopAnswer(raw, plan) {
+        const stripPrefix = s => String(s).trim().replace(/^(?:відповідь|ответ|answer)\s*:\s*/i,'');
+        const text = stripPrefix(raw).replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i,'$1');
+        const choice = plan.type === 'groups' || ['single','multiple','boolean'].includes(plan.type);
+        let data;
+        try { data = JSON.parse(text); }
+        catch {
+            if (!choice || !text || /^[\[{"\x60]/.test(text)) throw Error('Неполный ответ');
+            data = text;
         }
-        if (!rawAnswer && data.candidates?.[0]?.text) {
-            rawAnswer = data.candidates[0].text;
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+            const fields = ['answer','answers'].filter(k => Object.hasOwn(data,k));
+            if (fields.length !== 1) throw Error('Неоднозначный ответ');
+            data = data[fields[0]];
         }
-        return rawAnswer.trim();
+        if (typeof data === 'string' && choice && data.trim().startsWith('[')) data = JSON.parse(data);
+        const list = v => Array.isArray(v) ? v : [v];
+        const clean = v => String(v).trim().replace(/\s+/g,' ').replace(/(\d),(?=\d)/g,'$1.').toLowerCase();
+        function index(value, group) {
+            if (Number.isInteger(value)) return value;
+            if (!['number','string'].includes(typeof value)) return 0;
+            const key = clean(value);
+            const matches = new Set();
+            if (/^[1-9]\d*$/.test(key)) matches.add(Number(key));
+            group.labels.forEach((label,i) => {
+                const split = plan.type === 'groups' && label.match(/^([^)]*)\)\s*(.*)$/s);
+                const names = split ? [label,split[1],split[2]] : [label];
+                if (key && names.some(n => clean(n) === key)) matches.add(i+1);
+            });
+            return matches.size === 1 ? [...matches][0] : 0;
+        }
+        if (choice) {
+            const groups = plan.parts || [plan];
+            let rows = list(data);
+            if (groups.length === 1) rows = [rows.length === 1 ? rows[0] : rows];
+            if (rows.length !== groups.length) throw Error('Неполный ответ');
+            const indices = rows.map((row,i) => list(row).map(v => index(v,groups[i])));
+            data = plan.parts ? indices : indices[0];
+        }
+        return decodePlan(JSON.stringify(data),plan);
     }
 
     // Проверка работоспособности ключа Gemini:
@@ -1093,7 +1153,7 @@
         modal.setAttribute('role', 'dialog');
         modal.setAttribute('aria-label', 'Настройки Nota');
         modal.innerHTML = `
-            <header>${notaMark}<strong>Настройки</strong><small>Nota 10.9.0</small>
+            <header>${notaMark}<strong>Настройки</strong><small>Nota 10.9.4</small>
                 ${iconButton('modal-close-btn', 'Закрыть', 'M6 6l12 12M18 6 6 18')}
             </header>
             <nav>
@@ -3000,13 +3060,21 @@
         lastSolvedSignature = cacheKey;
 
         // Проверка локального кэша
-        if (localCacheEnabled && !bypassCache && answerCache[cacheKey]) {
-            const cachedAns = answerCache[cacheKey];
+        const cachedAns = localCacheEnabled && !bypassCache && answerCache[cacheKey];
+        let cachedSolution;
+        if (cachedAns && qData.plan) {
+            try { cachedSolution = decodeDesktopAnswer(cachedAns, qData.plan); }
+            catch {
+                delete answerCache[cacheKey];
+                _setValue("ANSWER_CACHE_V10", answerCache);
+            }
+        }
+        if (cachedAns && (!qData.plan || cachedSolution)) {
             const modelBadge = uiById('gemini-model-badge');
             if (modelBadge) modelBadge.innerText = '• Кэш';
             isProcessing = true;
             processingStartedAt = Date.now();
-            handleSolvedAnswer(cachedAns, qData, true);
+            handleSolvedAnswer(cachedAns, qData, true, cachedSolution);
             return;
         }
 
@@ -3093,6 +3161,12 @@ ${q}`;
 
         const modelsCascade = getModelCascade();
 
+        function rejectAnswer(message, color = '#f87171') {
+            isProcessing = false;
+            if (autopilotEnabled) stopAutopilot();
+            setOutput(message, color, '13px');
+        }
+
         function doRequest(modelIndex = 0, retryAttempt = 0) {
             if (modelIndex >= modelsCascade.length) {
                 if (progressTimer) clearInterval(progressTimer);
@@ -3106,7 +3180,7 @@ ${q}`;
 
             try {
                 _httpRequest(Object.assign(
-                    buildGeminiRequest(currentModel, promptText, imageParts),
+                    buildGeminiRequest(currentModel, promptText, imageParts, undefined, qData.plan),
                     {
                     method: "POST",
                     timeout: cotModeEnabled ? 30000 : 15000,
@@ -3115,25 +3189,25 @@ ${q}`;
                             if (progressTimer) clearInterval(progressTimer);
                             if (watchdogTimer) clearTimeout(watchdogTimer);
 
-                            let cleanAns = "";
+                            let raw, solution;
                             try {
-                                const raw = extractAnswerFromResponse(res.responseText);
-                                cleanAns = qData.plan ? raw : sanitizeAnswer(raw);
-                                if (qData.plan) decodePlan(cleanAns, qData.plan);
+                                raw = extractAnswerFromResponse(res.responseText);
                             } catch (parseErr) {
-                                isProcessing = false;
-                                setOutput('Ошибка парсинга ответа', '#f87171', '13px');
-                                return;
+                                return rejectAnswer(parseErr.message);
                             }
 
+                            let cleanAns = qData.plan ? raw : sanitizeAnswer(raw);
                             if (!cleanAns) {
-                                if (modelIndex + 1 < modelsCascade.length) {
-                                    doRequest(modelIndex + 1, 0);
-                                    return;
+                                if (modelIndex + 1 < modelsCascade.length) return doRequest(modelIndex + 1, 0);
+                                return rejectAnswer('Пустой ответ от Gemini');
+                            }
+                            if (qData.plan) {
+                                try {
+                                    solution = decodeDesktopAnswer(raw, qData.plan);
+                                    cleanAns = JSON.stringify(solution.values);
+                                } catch {
+                                    return rejectAnswer('Проверьте вручную · ' + raw.slice(0, 500), '#facc15');
                                 }
-                                isProcessing = false;
-                                setOutput('Пустой ответ от Gemini', '#f87171', '13px');
-                                return;
                             }
 
                             // Сохраняем в локальный кэш (до 300 записей)
@@ -3151,7 +3225,7 @@ ${q}`;
                                 modelBadge.innerText = '• ' + currentModel.replace('gemini-', '').replace('-preview', '');
                             }
 
-                            handleSolvedAnswer(cleanAns, qData, false);
+                            handleSolvedAnswer(cleanAns, qData, false, solution);
                         } else {
                             if (res.status === 400 || res.status === 403 || res.status === 401) {
                                 let errMsg = `Ошибка API (${res.status})`;
@@ -3181,7 +3255,7 @@ ${q}`;
                                 setTimeout(() => doRequest(modelIndex, retryAttempt), 2000);
                                 return;
                             }
-                            console.warn(`[Quiz Assistant v10.9.0] Model ${currentModel} returned ${res.status}, failover...`);
+                            console.warn(`[Nota] Model ${currentModel} returned ${res.status}, failover...`);
                             doRequest(modelIndex + 1, 0);
                         }
                     },
@@ -3208,19 +3282,10 @@ ${q}`;
         doRequest(0, 0);
     }
 
-    function handleSolvedAnswer(cleanAns, qData, fromCache = false) {
+    function handleSolvedAnswer(cleanAns, qData, fromCache, solution) {
         if (qData.revision !== flowRevision) {
             isProcessing = false;
             return;
-        }
-        let solution;
-        if (qData.plan) {
-            try { solution = decodePlan(cleanAns, qData.plan); }
-            catch {
-                isProcessing = false;
-                setOutput('Ответ неполный. Повторите запрос.', '#f87171');
-                return;
-            }
         }
         const remSec = getRemainingTestTimeSeconds();
         let delaySec = qData.plan?.preview ? 0 : fromCache ? (delayProfile === 'none' || !smartDelayEnabled ? 0 : 1) : calculateSmartDelay(qData.formattedBody, remSec);

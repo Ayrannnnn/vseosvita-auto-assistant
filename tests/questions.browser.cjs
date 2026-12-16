@@ -24,22 +24,25 @@ const cases = [
     [18, 'free', '<textarea></textarea>', ['Речення, два.\nДругий рядок!'], ['Речення, два.\nДругий рядок!']]
 ];
 
-async function setup(browser, host) {
+async function setup(browser, host, cacheEnabled = false) {
     const page = await browser.newPage();
     page.setDefaultTimeout(5000);
     page.on('pageerror', e => { console.error(e); process.exitCode = 1; });
     await page.route('**/*', route => route.request().isNavigationRequest()
         ? route.fulfill({contentType:'text/html',body:'<input id="outside" value="keep"><main></main>'}) : route.abort());
     await page.goto('https://' + host + '/test');
-    await page.evaluate(() => {
+    await page.evaluate(useCache => {
         window.calls = [];
-        window.GM_getValue = (key,d) => ({ GEMINI_API_KEY:'fixture-key-never-sent-anywhere', SMART_DELAY_ENABLED:false, LOCAL_CACHE_ENABLED:false, AUTO_ADVANCE_NEXT:false })[key] ?? d;
+        window.cache = {};
+        window.GM_getValue = (key,d) => ({ GEMINI_API_KEY:'fixture-key-never-sent-anywhere', SMART_DELAY_ENABLED:false, LOCAL_CACHE_ENABLED:useCache, ANSWER_CACHE_V10:cache, AUTO_ADVANCE_NEXT:false })[key] ?? d;
         window.GM_xmlhttpRequest = opts => {
-            calls.push(JSON.parse(opts.data).contents[0].parts[0].text);
-            const responseText = JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify(window.answer)}]}}]});
+            const body = JSON.parse(opts.data);
+            calls.push(body.contents[0].parts[0].text);
+            window.config = body.generationConfig;
+            const responseText = JSON.stringify(window.reply ?? {candidates:[{content:{parts:[{text:JSON.stringify(window.answer)}]}}]});
             setTimeout(() => opts.onload({status:200,responseText}), window.latency || 30);
         };
-    });
+    },cacheEnabled);
     await page.addScriptTag({content:script});
     return page;
 }
@@ -118,6 +121,88 @@ async function naurok(page) {
     await page.waitForTimeout(800);
     assert.deepEqual(await page.evaluate(()=>events.slice(3)),['Відповісти (3)']);
     console.log('Naurok mixed groups + delayed submit OK');
+}
+
+async function responseFormats(page, naurok) {
+    async function ask(index, text, finishReason='STOP', thought=false) {
+        await page.evaluate(({index,text,finishReason,thought,naurok}) => {
+            const main = document.querySelector('main');
+            const labels = ['1,5','2,5','4'];
+            const title = 'Test '+index;
+            main.innerHTML = naurok
+                ? '<div id="tb-app"><div class="tb-question-text">'+title+'</div><div class="tb-answers">'+labels.map((s,i)=>
+                    '<button class="tb-answer"><span class="tb-answer-key">'+'ABC'[i]+'</span><span class="tb-rich">'+s+'</span></button>').join('')+'</div></div>'
+                : '<div class="question-item" data-quest_type="1"><div class="v-test-questions-title">'+title+'</div>'+labels.map(s=>'<label><input type="radio" name="opt">'+s+'</label>').join('')+'</div>';
+            main.onclick = e=>e.target.closest('.tb-answer')?.classList.add('selected');
+            window.reply = {candidates:[{finishReason,content:{parts:[{text,thought}]}}]};
+            nota.uiById('gemini-out').innerText = 'wait';
+        },{index,text,finishReason,thought,naurok});
+        await page.keyboard.press('Alt+q');
+        await page.waitForFunction(()=>!/^wait|Поиск ответа/.test(nota.uiById('gemini-out').innerText));
+        await page.waitForTimeout(160);
+        return page.evaluate(()=>({
+            selected:[...document.querySelectorAll('main .tb-answer,main input')].map((el,i)=>el.matches('.selected,:checked')?i+1:0).filter(Boolean),
+            output:nota.uiById('gemini-out').innerText,
+            config:window.config
+        }));
+    }
+    for (const value of ['["2"]','{"answer":2}','["2,5"]','[[2]]','Ответ: [2]',...(naurok?['B','["B) 2,5"]']:[])]) {
+        const result = await ask(value,value);
+        assert.deepEqual(result.selected,[2],value+' => '+result.output);
+        assert.equal(result.config.responseMimeType,'application/json');
+        assert.equal(result.config.responseSchema.items.type,'INTEGER');
+        assert.equal(result.config.responseSchema.maxItems,1);
+    }
+    for (const [value,finish,thought,pattern] of [
+        ['[1,2]','STOP',false,/вручную/i],
+        ['[7]','STOP',false,/вручную/i],
+        ['[2]','MAX_TOKENS',false,/лимит|оборвал/i],
+        ['[2]','STOP',true,/пуст|нет ответа|не вернул/i],
+        ['','SAFETY',false,/заблок|огранич/i]
+    ]) {
+        const result = await ask('Invalid '+value+finish,value,finish,thought);
+        assert.deepEqual(result.selected,[]);
+        assert.match(result.output,pattern);
+    }
+    console.log(naurok?'Naurok':'Vseosvita','alternative formats, invalid and incomplete replies OK');
+    await page.close();
+}
+
+async function groupedCache(page) {
+    await page.evaluate(()=>{
+        const group = (n,mode) => '<div class="tb-question-text">Q'+n+'</div><div class="tb-answers '+mode+'"><button class="tb-answer">Red</button><button class="tb-answer">Blue</button></div>';
+        const main = document.querySelector('main');
+        main.innerHTML = '<div id="tb-app">'+group(1,'')+group(2,'is-multiple')+'</div><button>Відповісти</button>';
+        window.sent = 0;
+        main.onclick = e => e.target.matches('.tb-answer') ? e.target.classList.toggle('selected') : sent++;
+        cache[nota.captureQuestionData().signature] = '[99]';
+        window.answer = {answers:['2',['A','B']]};
+    });
+    await page.keyboard.press('Alt+q');
+    await page.waitForFunction(()=>document.querySelectorAll('.selected').length===3);
+    assert.deepEqual(await page.evaluate(()=>Object.values(cache)),['[[2],[1,2]]']);
+    assert.deepEqual(await page.evaluate(()=>[config.responseSchema.items.type,config.responseSchema.maxItems]),['ARRAY',2]);
+    await page.waitForTimeout(200);
+    await page.evaluate(()=>{
+        document.querySelectorAll('.selected').forEach(el=>el.classList.remove('selected'));
+        window.answer = [[99]];
+    });
+    await page.keyboard.press('Alt+q');
+    await page.waitForFunction(()=>document.querySelectorAll('.selected').length===3);
+    assert.equal(await page.evaluate(()=>calls.length),1);
+    await page.waitForTimeout(200);
+    await page.evaluate(()=>{
+        document.querySelectorAll('.selected').forEach(el=>el.classList.remove('selected'));
+        document.querySelector('.tb-question-text').textContent = 'New question';
+        window.answer = [[2]];
+        nota.uiById('gemini-opt-advance').click();
+        nota.uiById('gemini-opt-autopilot').click();
+    });
+    await page.waitForFunction(()=>nota.uiById('gemini-out').innerText.includes('вручную'));
+    assert.deepEqual(await page.evaluate(()=>[document.querySelectorAll('.selected').length, sent,
+        nota.uiById('gemini-opt-autopilot').checked, Object.keys(cache).length]),[0,0,false,1]);
+    console.log('Naurok groups, stale cache recovery and autopilot stop OK');
+    await page.close();
 }
 
 async function guardrails(page) {
@@ -236,6 +321,9 @@ module.exports = {cases};
 if (require.main === module) (async()=>{
     const browser = process.argv[2] === 'firefox' ? await firefox.launch() : await chromium.launch({channel:'chrome'});
     try {
+        await responseFormats(await setup(browser,'naurok.com.ua'),true);
+        await responseFormats(await setup(browser,'vseosvita.ua'),false);
+        await groupedCache(await setup(browser,'naurok.ua',true));
         const first = await setup(browser,'vseosvita.ua');
         await vse(first);
         await guardrails(first);
